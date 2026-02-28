@@ -1,0 +1,3344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>REFRACT ∞ CHALLENGE EDITION</title>
+
+<!-- ══ ADMOB — Capacitor AdMob Plugin Integration ══
+     APK banate waqt ye script automatically kaam karega.
+     Browser mein test karte waqt ads sirf simulate honge.
+     AdMob App ID aur Ad Unit IDs niche replace karo.
+     ══════════════════════════════════════════════════ -->
+<script>
+// ── ADMOB CONFIG — Apne real IDs se replace karo ──
+const ADMOB_CONFIG = {
+  appId:               'ca-app-pub-2334964029919547~6660460153',
+  bannerAdUnitId:      'ca-app-pub-2334964029919547/9689948175',
+  interstitialAdUnitId:'ca-app-pub-2334964029919547/6428196293',
+  rewardedAdUnitId:    'ca-app-pub-2334964029919547/8129454496',
+};
+
+// ── ADMOB MANAGER ──
+const AdMob = {
+  ready: false,
+  interstitialLoaded: false,
+  rewardedLoaded: false,
+  levelsSinceAd: 0,
+  INTERSTITIAL_EVERY_N_LEVELS: 3, // Har 3 levels ke baad interstitial
+
+  // AdMob initialize karo (Capacitor AdMob plugin)
+  async init() {
+    if (typeof window.Capacitor === 'undefined' || !window.Capacitor.isPluginAvailable('AdMob')) {
+      console.log('[AdMob] Capacitor AdMob plugin not found — browser mode (ads simulated)');
+      this.ready = false;
+      return;
+    }
+    try {
+      await window.Capacitor.Plugins.AdMob.initialize({
+        requestTrackingAuthorization: true,
+        testingDevices: [],
+        initializeForTesting: false,
+      });
+      this.ready = true;
+      console.log('[AdMob] Initialized ✓');
+      this.preloadInterstitial();
+      this.preloadRewarded();
+    } catch(e) {
+      console.warn('[AdMob] Init failed:', e);
+    }
+  },
+
+  // ── BANNER AD ──
+  async showBanner() {
+    if (!this.ready) return;
+    try {
+      await window.Capacitor.Plugins.AdMob.showBanner({
+        adId: ADMOB_CONFIG.bannerAdUnitId,
+        adSize: 'BANNER',
+        position: 'BOTTOM_CENTER',
+        margin: 0,
+        isTesting: false,
+      });
+      // Banner ki height ke liye toolbar ko upar uthao
+      document.documentElement.style.setProperty('--tb-h', '132px');
+      console.log('[AdMob] Banner shown ✓');
+    } catch(e) {
+      console.warn('[AdMob] Banner failed:', e);
+    }
+  },
+
+  async hideBanner() {
+    if (!this.ready) return;
+    try {
+      await window.Capacitor.Plugins.AdMob.hideBanner();
+      document.documentElement.style.setProperty('--tb-h', '82px');
+    } catch(e) {}
+  },
+
+  // ── INTERSTITIAL AD ──
+  async preloadInterstitial() {
+    if (!this.ready) return;
+    try {
+      await window.Capacitor.Plugins.AdMob.prepareInterstitial({
+        adId: ADMOB_CONFIG.interstitialAdUnitId,
+        isTesting: false,
+      });
+      this.interstitialLoaded = true;
+      console.log('[AdMob] Interstitial preloaded ✓');
+    } catch(e) {
+      console.warn('[AdMob] Interstitial preload failed:', e);
+    }
+  },
+
+  async showInterstitialIfReady() {
+    this.levelsSinceAd++;
+    if (this.levelsSinceAd < this.INTERSTITIAL_EVERY_N_LEVELS) return;
+    this.levelsSinceAd = 0;
+
+    if (!this.ready || !this.interstitialLoaded) {
+      // Browser simulation
+      if (!this.ready) { console.log('[AdMob SIM] Interstitial ad would show here'); return; }
+      return;
+    }
+    try {
+      this.interstitialLoaded = false;
+      await window.Capacitor.Plugins.AdMob.showInterstitial();
+      console.log('[AdMob] Interstitial shown ✓');
+    } catch(e) {
+      console.warn('[AdMob] Interstitial show failed:', e);
+    } finally {
+      this.preloadInterstitial(); // Agla preload karo
+    }
+  },
+
+  // ── REWARDED AD ──
+  async preloadRewarded() {
+    if (!this.ready) return;
+    try {
+      await window.Capacitor.Plugins.AdMob.prepareRewardVideoAd({
+        adId: ADMOB_CONFIG.rewardedAdUnitId,
+        isTesting: false,
+      });
+      this.rewardedLoaded = true;
+      console.log('[AdMob] Rewarded preloaded ✓');
+    } catch(e) {
+      console.warn('[AdMob] Rewarded preload failed:', e);
+    }
+  },
+
+  async showRewarded(onReward) {
+    if (!this.ready || !this.rewardedLoaded) {
+      // Browser mein simulate karo
+      console.log('[AdMob SIM] Rewarded ad — giving coins (simulated)');
+      if (onReward) onReward(50);
+      if (!this.ready) return;
+      return;
+    }
+    try {
+      this.rewardedLoaded = false;
+
+      // Reward listener lagao
+      const rewardListener = window.Capacitor.Plugins.AdMob.addListener(
+        'onRewardedVideoAdReward', (reward) => {
+          console.log('[AdMob] Reward earned:', reward);
+          if (onReward) onReward(50); // 50 coins reward
+          rewardListener.remove();
+        }
+      );
+
+      await window.Capacitor.Plugins.AdMob.showRewardVideoAd();
+      console.log('[AdMob] Rewarded ad shown ✓');
+    } catch(e) {
+      console.warn('[AdMob] Rewarded show failed:', e);
+    } finally {
+      this.preloadRewarded();
+    }
+  }
+};
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@600;700&display=swap');
+:root{
+  --bg:#00020c;--border:#040e20;--cyan:#00f0ff;--gold:#ffcc00;--red:#ff2255;
+  --green:#00ff88;--purple:#cc44ff;--orange:#ff8800;--pink:#ff44aa;--white:#c8eeff;
+  --t-bg:#00020c;--t-grid:rgba(0,240,255,0.032);--t-border:rgba(0,240,255,0.28);
+  --t-accent:#00f0ff;--t-src:#ffffff;--t-glow:24;--tb-h:82px;
+  --glass:rgba(0,4,16,0.93);--gb:rgba(0,240,255,0.13);
+  --ns:0 0 8px #00f0ff,0 0 22px rgba(0,240,255,0.4),0 0 50px rgba(0,240,255,0.15);
+  --ng:0 0 8px #ffcc00,0 0 22px rgba(255,204,0,0.4),0 0 50px rgba(255,204,0,0.15);
+  --np:0 0 8px #cc44ff,0 0 22px rgba(204,68,255,0.4),0 0 50px rgba(204,68,255,0.15);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:#00020c;color:var(--white);font-family:'Share Tech Mono',monospace;
+  overflow:hidden;height:100%;width:100%;touch-action:none;user-select:none;-webkit-user-select:none;}
+/* Deep space dual-aurora background */
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 140% 70% at 5% 5%,rgba(0,240,255,0.08) 0%,transparent 50%),
+    radial-gradient(ellipse 100% 120% at 95% 95%,rgba(204,68,255,0.08) 0%,transparent 50%),
+    radial-gradient(ellipse 70% 50% at 50% 0%,rgba(0,80,180,0.05) 0%,transparent 55%),
+    radial-gradient(ellipse 60% 60% at 20% 80%,rgba(0,255,136,0.03) 0%,transparent 50%),
+    radial-gradient(ellipse 100% 100% at 50% 50%,rgba(0,8,28,0.8) 0%,#00020c 100%);}
+/* Moving scanlines */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:998;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.025) 3px,rgba(0,0,0,0.025) 4px);
+  animation:scanMove 12s linear infinite;}
+@keyframes scanMove{0%{background-position:0 0}100%{background-position:0 400px}}
+
+/* ── HEADER ── */
+header{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;
+  background:linear-gradient(180deg,rgba(0,3,12,0.98) 0%,rgba(0,3,12,0.7) 100%);
+  border-bottom:1px solid rgba(0,240,255,0.06);
+  position:relative;z-index:10;flex-shrink:0;
+  backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:0 2px 30px rgba(0,0,0,0.6), 0 1px 0 rgba(0,240,255,0.06) inset;}
+header::before{content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,rgba(0,240,255,0.04) 0%,transparent 25%,transparent 75%,rgba(204,68,255,0.04) 100%);
+  pointer-events:none;}
+header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent 0%,rgba(0,240,255,0.6) 30%,rgba(0,240,255,0.8) 50%,rgba(204,68,255,0.6) 70%,transparent 100%);
+  box-shadow:0 0 12px rgba(0,240,255,0.3);}
+.logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:0.92rem;letter-spacing:0.22em;
+  background:linear-gradient(90deg,#ff2255,#ff8800,#ffcc00,#00ff88,#00f0ff,#cc44ff,#ff44aa,#ff2255);
+  background-size:400%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:rbShift 3s linear infinite;text-shadow:none;
+  filter:drop-shadow(0 0 10px rgba(0,240,255,0.5)) drop-shadow(0 0 20px rgba(0,240,255,0.2));}
+@keyframes rbShift{0%{background-position:0%}100%{background-position:300%}}
+.logo sub{font-size:0.42rem;vertical-align:sub;letter-spacing:0}
+.hud{display:flex;gap:6px;align-items:center}
+.hud-item{display:flex;flex-direction:column;align-items:center;
+  background:linear-gradient(160deg,rgba(0,240,255,0.05),rgba(0,240,255,0.01));
+  border:1px solid rgba(0,240,255,0.1);border-top:1px solid rgba(0,240,255,0.2);
+  border-radius:8px;padding:3px 8px;min-width:38px;
+  box-shadow:0 0 12px rgba(0,240,255,0.05), inset 0 1px 0 rgba(0,240,255,0.08);}
+.hud-label{color:rgba(0,240,255,0.28);font-size:0.35rem;letter-spacing:0.2em;text-transform:uppercase;font-family:'Rajdhani',sans-serif;}
+.hud-val{color:var(--t-accent);font-size:0.74rem;font-weight:bold;font-family:'Orbitron',sans-serif;
+  text-shadow:0 0 8px rgba(0,240,255,0.8), 0 0 20px rgba(0,240,255,0.3);}
+.coin-pill{display:flex;align-items:center;gap:4px;
+  background:linear-gradient(135deg,rgba(255,204,0,0.1),rgba(255,136,0,0.05));
+  border:1px solid rgba(255,204,0,0.25);border-radius:20px;padding:4px 9px;cursor:pointer;
+  box-shadow:0 0 12px rgba(255,204,0,0.08);transition:all .2s;}
+.coin-pill:active{background:rgba(255,204,0,0.2);transform:scale(0.95);}
+.diff-badge{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:0.4rem;letter-spacing:0.15em;padding:3px 10px;border-radius:20px;
+  border:1px solid;font-family:'Orbitron',sans-serif;white-space:nowrap;
+  backdrop-filter:blur(8px);}
+.d-easy  {color:var(--green); border-color:rgba(0,255,136,0.4); background:rgba(0,255,136,0.08);box-shadow:0 0 10px rgba(0,255,136,0.1)}
+.d-medium{color:var(--gold);  border-color:rgba(255,204,0,0.4); background:rgba(255,204,0,0.08);box-shadow:0 0 10px rgba(255,204,0,0.1)}
+.d-hard  {color:var(--red);   border-color:rgba(255,34,85,0.4); background:rgba(255,34,85,0.08);box-shadow:0 0 10px rgba(255,34,85,0.1)}
+.d-expert{color:var(--purple);border-color:rgba(204,68,255,0.4);background:rgba(204,68,255,0.08);box-shadow:0 0 10px rgba(204,68,255,0.1)}
+.d-master{color:var(--orange);border-color:rgba(255,136,0,0.4); background:rgba(255,136,0,0.08);box-shadow:0 0 10px rgba(255,136,0,0.1)}
+
+/* ── CANVAS ── */
+.canvas-wrap{flex:1;position:relative;overflow:hidden}
+canvas{position:absolute;top:0;left:0;touch-action:none}
+
+/* ── TOOLBAR ── */
+.toolbar{
+  background:linear-gradient(180deg,rgba(0,2,8,0.98),rgba(0,3,12,0.99));
+  border-top:1px solid rgba(0,240,255,0.05);
+  display:flex;flex-direction:column;padding:5px 5px 4px;gap:4px;flex-shrink:0;height:var(--tb-h);
+  backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%);
+  box-shadow:0 -4px 40px rgba(0,0,0,0.9), 0 -1px 0 rgba(0,240,255,0.04);
+  position:relative;}
+.toolbar::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;
+  background:linear-gradient(90deg,transparent 0%,rgba(0,240,255,0.6) 25%,rgba(0,240,255,0.8) 50%,rgba(204,68,255,0.6) 75%,transparent 100%);
+  box-shadow:0 0 10px rgba(0,240,255,0.3);}
+.toolbar::after{content:'';position:absolute;left:0;right:0;top:0;height:40px;
+  background:linear-gradient(180deg,rgba(0,240,255,0.02) 0%,transparent 100%);
+  pointer-events:none;}
+.tb-row{display:flex;align-items:center;gap:3px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;flex:1;position:relative;}
+.tb-row::-webkit-scrollbar{display:none}
+.tbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-width:46px;height:34px;
+  background:linear-gradient(160deg,rgba(0,20,40,0.6),rgba(0,5,15,0.8));
+  border:1px solid rgba(0,240,255,0.07);border-top:1px solid rgba(0,240,255,0.12);
+  border-radius:9px;cursor:pointer;color:rgba(0,160,200,0.45);font-family:'Rajdhani',sans-serif;
+  font-size:0.55rem;font-weight:600;letter-spacing:0.05em;gap:1px;transition:all .18s cubic-bezier(0.2,0.8,0.3,1);flex-shrink:0;
+  position:relative;overflow:hidden;
+  box-shadow:0 2px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.03);}
+.tbtn::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.04) 0%,transparent 60%);pointer-events:none;border-radius:8px;}
+.tbtn:active{transform:scale(0.84) translateY(1px);filter:brightness(1.4);box-shadow:0 1px 4px rgba(0,0,0,0.5);}
+.tbtn.active{
+  border-color:rgba(0,240,255,0.5);border-top-color:rgba(0,240,255,0.8);
+  background:linear-gradient(160deg,rgba(0,240,255,0.14),rgba(0,60,100,0.2));
+  color:var(--t-accent);
+  box-shadow:0 0 14px rgba(0,240,255,0.3), 0 0 30px rgba(0,240,255,0.1), inset 0 1px 0 rgba(0,240,255,0.25);}
+.tbtn .ti{font-size:1rem;line-height:1;filter:drop-shadow(0 0 4px currentColor);}
+.tsep{width:1px;height:26px;background:linear-gradient(180deg,transparent,rgba(0,240,255,0.15),transparent);flex-shrink:0;margin:0 2px}
+.abtn{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-width:42px;height:34px;
+  background:linear-gradient(160deg,rgba(15,25,45,0.5),rgba(0,4,12,0.7));
+  border:1px solid rgba(255,255,255,0.04);border-top:1px solid rgba(255,255,255,0.07);
+  border-radius:9px;
+  cursor:pointer;color:rgba(80,130,170,0.45);font-family:'Rajdhani',sans-serif;
+  font-size:0.55rem;font-weight:600;letter-spacing:0.04em;gap:1px;flex-shrink:0;
+  transition:all .18s cubic-bezier(0.2,0.8,0.3,1);
+  box-shadow:0 2px 8px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.02);}
+.abtn:active{transform:scale(0.84) translateY(1px);filter:brightness(1.5);}
+.abtn.red:active{border-color:rgba(255,34,85,0.7);color:var(--red);background:rgba(255,34,85,0.1);box-shadow:0 0 16px rgba(255,34,85,0.3), 0 0 4px rgba(255,34,85,0.5);}
+.abtn.gold:active{border-color:rgba(255,204,0,0.7);color:var(--gold);background:rgba(255,204,0,0.1);box-shadow:0 0 16px rgba(255,204,0,0.3), 0 0 4px rgba(255,204,0,0.5);}
+.abtn.cyan:active{border-color:rgba(0,240,255,0.7);color:var(--cyan);background:rgba(0,240,255,0.1);box-shadow:0 0 16px rgba(0,240,255,0.3), 0 0 4px rgba(0,240,255,0.5);}
+.abtn.grn:active{border-color:rgba(0,255,136,0.7);color:var(--green);background:rgba(0,255,136,0.1);box-shadow:0 0 16px rgba(0,255,136,0.3);}
+.abtn.sto{color:rgba(255,204,0,0.55);border-color:rgba(255,204,0,0.15);}
+.abtn.sto:active{border-color:var(--gold);background:rgba(255,204,0,0.1);color:var(--gold);box-shadow:0 0 16px rgba(255,204,0,0.3);}
+
+/* filter color borders */
+.tbtn.fr{border-color:rgba(255,34,85,0.2)}.tbtn.fr.active{border-color:#ff2255;color:#ff2255;background:rgba(255,34,85,0.1);box-shadow:0 0 12px rgba(255,34,85,0.3),inset 0 0 8px rgba(255,34,85,0.1)}
+.tbtn.fo{border-color:rgba(255,136,0,0.2)}.tbtn.fo.active{border-color:#ff8800;color:#ff8800;background:rgba(255,136,0,0.1);box-shadow:0 0 12px rgba(255,136,0,0.3),inset 0 0 8px rgba(255,136,0,0.1)}
+.tbtn.fy{border-color:rgba(255,204,0,0.2)}.tbtn.fy.active{border-color:#ffcc00;color:#ffcc00;background:rgba(255,204,0,0.1);box-shadow:0 0 12px rgba(255,204,0,0.3),inset 0 0 8px rgba(255,204,0,0.1)}
+.tbtn.fg{border-color:rgba(0,255,136,0.2)}.tbtn.fg.active{border-color:#00ff88;color:#00ff88;background:rgba(0,255,136,0.1);box-shadow:0 0 12px rgba(0,255,136,0.3),inset 0 0 8px rgba(0,255,136,0.1)}
+.tbtn.fb{border-color:rgba(0,240,255,0.2)}.tbtn.fb.active{border-color:#00f0ff;color:#00f0ff;background:rgba(0,240,255,0.1);box-shadow:0 0 12px rgba(0,240,255,0.3),inset 0 0 8px rgba(0,240,255,0.1)}
+.tbtn.fp{border-color:rgba(204,68,255,0.2)}.tbtn.fp.active{border-color:#cc44ff;color:#cc44ff;background:rgba(204,68,255,0.1);box-shadow:0 0 12px rgba(204,68,255,0.3),inset 0 0 8px rgba(204,68,255,0.1)}
+.tbtn.fk{border-color:rgba(255,68,170,0.2)}.tbtn.fk.active{border-color:#ff44aa;color:#ff44aa;background:rgba(255,68,170,0.1);box-shadow:0 0 12px rgba(255,68,170,0.3),inset 0 0 8px rgba(255,68,170,0.1)}
+
+
+
+/* ── CUSTOM SCROLLBAR ── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:rgba(0,240,255,0.02)}
+::-webkit-scrollbar-thumb{background:rgba(0,240,255,0.18);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,240,255,0.35)}
+* {scrollbar-width:thin;scrollbar-color:rgba(0,240,255,0.18) transparent}
+
+/* ── MAIN MENU ── */
+#main-menu{position:fixed;inset:0;background:#00020c;z-index:100;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;overflow:hidden}
+#main-menu.hide{display:none}
+.mm-bg{position:absolute;inset:0;overflow:hidden}
+/* Hex grid background overlay */
+.mm-hex-bg{position:absolute;inset:0;opacity:0.04;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16z' fill='none' stroke='%2300f0ff' stroke-width='1'/%3E%3Cpath d='M28 36l28 16v32L28 100 0 84V52z' fill='none' stroke='%2300f0ff' stroke-width='1'/%3E%3C/svg%3E");
+  background-size:56px 100px;}
+/* Particles */
+.mm-particle{position:absolute;border-radius:50%;animation:particleFly linear infinite}
+@keyframes particleFly{
+  0%{transform:translateY(100vh) translateX(0) scale(0);opacity:0}
+  5%{opacity:1;transform:translateY(90vh) translateX(0) scale(1)}
+  90%{opacity:0.9}
+  100%{transform:translateY(-60px) translateX(var(--dx)) scale(0.3);opacity:0}
+}
+/* Pulsing glow rings behind logo */
+.mm-ring{position:absolute;border-radius:50%;border:1px solid;animation:ringPulse 3s ease-in-out infinite;pointer-events:none;}
+@keyframes ringPulse{
+  0%,100%{opacity:0.06;transform:translate(-50%,-60%) scale(0.88)}
+  50%{opacity:0.2;transform:translate(-50%,-60%) scale(1.06);filter:blur(0.5px)}
+}
+/* Logo */
+.mm-logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:2.7rem;letter-spacing:0.28em;
+  background:linear-gradient(90deg,#ff2255,#ff8800,#ffcc00,#00ff88,#00f0ff,#cc44ff,#ff44aa,#ff2255);
+  background-size:400%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:rbShift 2.5s linear infinite;margin-bottom:4px;text-align:center;
+  filter:drop-shadow(0 0 25px rgba(0,240,255,0.6)) drop-shadow(0 0 60px rgba(0,240,255,0.2));
+  position:relative;z-index:2;}
+/* Logo shimmer line */
+.mm-logo-wrap{position:relative;display:inline-block;margin-bottom:0;}
+.mm-logo-wrap::after{content:'';position:absolute;bottom:-6px;left:10%;right:10%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,240,255,0.8),rgba(204,68,255,0.6),transparent);
+  box-shadow:0 0 12px rgba(0,240,255,0.5);}
+.mm-sub{color:rgba(0,200,240,0.32);font-size:0.56rem;letter-spacing:0.5em;margin-top:16px;margin-bottom:26px;text-align:center;font-family:'Rajdhani',sans-serif;font-weight:600;text-transform:uppercase;}
+/* Menu buttons */
+.mm-btn{width:234px;padding:13px 16px;margin:4px 0;
+  background:linear-gradient(160deg,rgba(0,15,35,0.6),rgba(0,5,15,0.8));
+  border:1px solid;border-top-color:rgba(255,255,255,0.08)!important;
+  border-radius:12px;
+  font-family:'Orbitron',sans-serif;font-size:0.64rem;letter-spacing:0.18em;cursor:pointer;
+  transition:all .22s cubic-bezier(0.2,0.9,0.3,1.1);text-align:center;
+  position:relative;overflow:hidden;
+  box-shadow:0 4px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);}
+.mm-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.05) 0%,transparent 55%);pointer-events:none;}
+.mm-btn::after{content:'';position:absolute;top:0;left:-100%;width:50%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.06),transparent);
+  transition:left 0.5s;}
+.mm-btn:active::after{left:150%;}
+.mm-btn:active{transform:scale(0.93) translateY(1px);}
+.mm-btn.primary{border-color:rgba(0,240,255,0.4);color:var(--cyan);
+  box-shadow:0 0 25px rgba(0,240,255,0.1), 0 4px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(0,240,255,0.15);}
+.mm-btn.primary:active{background:rgba(0,240,255,0.1);box-shadow:0 0 35px rgba(0,240,255,0.25), 0 0 60px rgba(0,240,255,0.1);}
+.mm-btn.secondary{border-color:rgba(204,68,255,0.35);color:var(--purple);
+  box-shadow:0 0 20px rgba(204,68,255,0.07), 0 4px 20px rgba(0,0,0,0.5);}
+.mm-btn.secondary:active{background:rgba(204,68,255,0.1);box-shadow:0 0 30px rgba(204,68,255,0.2);}
+.mm-btn.gold{border-color:rgba(255,204,0,0.35);color:var(--gold);
+  box-shadow:0 0 20px rgba(255,204,0,0.07), 0 4px 20px rgba(0,0,0,0.5);}
+.mm-btn.gold:active{background:rgba(255,204,0,0.1);box-shadow:0 0 30px rgba(255,204,0,0.2);}
+.mm-btn.green{border-color:rgba(0,255,136,0.35);color:var(--green);
+  box-shadow:0 0 20px rgba(0,255,136,0.07), 0 4px 20px rgba(0,0,0,0.5);}
+.mm-btn.green:active{background:rgba(0,255,136,0.1);box-shadow:0 0 30px rgba(0,255,136,0.2);}
+.mm-version{color:rgba(0,240,255,0.12);font-size:0.4rem;letter-spacing:0.22em;margin-top:18px;font-family:'Rajdhani',sans-serif;}
+.mm-coins-display{display:flex;align-items:center;gap:8px;margin-bottom:20px;
+  background:linear-gradient(135deg,rgba(255,204,0,0.1),rgba(255,136,0,0.05));
+  border:1px solid rgba(255,204,0,0.22);border-top:1px solid rgba(255,204,0,0.35);
+  border-radius:28px;padding:7px 18px;
+  box-shadow:0 0 25px rgba(255,204,0,0.08), 0 4px 16px rgba(0,0,0,0.3);}
+.mm-coins-display span{color:var(--gold);font-family:'Orbitron',sans-serif;font-size:0.88rem;font-weight:700;
+  text-shadow:0 0 14px rgba(255,204,0,0.7), 0 0 30px rgba(255,204,0,0.3);}
+
+/* ── OVERLAY PANELS ── */
+.panel{position:fixed;top:0;left:0;right:0;bottom:0;
+  background:linear-gradient(160deg,rgba(0,3,10,0.98),rgba(0,1,6,0.99));
+  display:none;flex-direction:column;z-index:90;overflow:hidden;
+  backdrop-filter:blur(20px) saturate(150%);}
+.panel.show{display:flex;animation:panelSlide .32s cubic-bezier(0.34,1.3,0.64,1) both;}
+@keyframes panelSlide{from{opacity:0;transform:translateY(16px) scale(0.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+.panel-header{display:flex;align-items:center;justify-content:space-between;
+  padding:16px 16px 12px;
+  border-bottom:1px solid rgba(0,240,255,0.06);
+  background:linear-gradient(180deg,rgba(0,240,255,0.02) 0%,transparent 100%);
+  flex-shrink:0;}
+.panel-title{font-family:'Orbitron',sans-serif;font-size:0.82rem;font-weight:700;letter-spacing:0.18em;
+  text-shadow:0 0 12px rgba(0,240,255,0.3);}
+.panel-body{flex:1;overflow-y:auto;padding:12px;}
+.close-x{background:rgba(255,34,85,0.05);border:1px solid rgba(255,34,85,0.15);border-radius:8px;
+  color:rgba(255,100,130,0.5);width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1rem;transition:all .2s;}
+.close-x:active{color:var(--red);border-color:var(--red);background:rgba(255,34,85,0.12);transform:scale(0.9);}
+
+/* In-game panels */
+.game-panel{position:fixed;top:52px;left:0;right:0;bottom:var(--tb-h);
+  background:rgba(1,2,5,0.97);display:none;flex-direction:column;z-index:50;overflow:hidden}
+.game-panel.show{display:flex}
+
+/* ── TUTORIAL ── */
+.tut-step{display:none;flex-direction:column;align-items:center;padding:20px 16px;gap:12px;flex:1;justify-content:center}
+.tut-step.active{display:flex}
+.tut-icon{font-size:3.5rem;animation:tutBounce 1s ease-in-out infinite alternate}
+@keyframes tutBounce{from{transform:scale(0.92)}to{transform:scale(1.08)}}
+.tut-title{font-family:'Orbitron',sans-serif;font-size:0.9rem;letter-spacing:0.2em;color:var(--cyan);text-align:center}
+.tut-text{font-size:0.65rem;color:#4a7a9a;text-align:center;line-height:1.7;max-width:280px}
+.tut-demo{width:100%;max-width:280px;height:120px;background:rgba(255,255,255,0.02);
+  border:1px solid var(--border);border-radius:10px;position:relative;overflow:hidden;margin:4px 0}
+.tut-btns{display:flex;gap:10px;width:100%}
+.tut-btn{flex:1;padding:12px;background:transparent;border:2px solid var(--cyan);border-radius:8px;
+  color:var(--cyan);font-family:'Orbitron',sans-serif;font-size:0.6rem;letter-spacing:0.15em;cursor:pointer}
+.tut-btn:active{background:rgba(0,240,255,0.15)}
+.tut-btn.skip-tut{border-color:#2a4a6a;color:#2a4a6a}
+.tut-progress{display:flex;gap:6px}
+.tut-dot{width:8px;height:8px;border-radius:50%;background:var(--border);transition:background .3s}
+.tut-dot.active{background:var(--cyan)}
+
+/* ── STORY MODE ── */
+.story-chapter{background:rgba(255,255,255,0.02);border:1.5px solid var(--border);border-radius:12px;
+  padding:14px;margin-bottom:10px;cursor:pointer;transition:all .2s}
+.story-chapter:active{transform:scale(0.98)}
+.story-chapter.unlocked{border-color:rgba(0,240,255,0.3)}
+.story-chapter.completed{border-color:rgba(0,255,136,0.35)}
+.story-chapter.locked{opacity:0.4}
+.sc-header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.sc-num{font-family:'Orbitron',sans-serif;font-size:1.4rem;font-weight:900;color:#1a3a5a;min-width:36px}
+.story-chapter.unlocked .sc-num{color:var(--cyan)}.story-chapter.completed .sc-num{color:var(--green)}
+.sc-title{font-family:'Orbitron',sans-serif;font-size:0.75rem;letter-spacing:0.1em}
+.sc-story{font-size:0.58rem;color:#2a5a7a;line-height:1.6;margin-bottom:8px}
+.sc-meta{display:flex;gap:8px;flex-wrap:wrap;font-size:0.5rem;color:#1a3a5a}
+.sc-tag{padding:2px 7px;border-radius:8px;border:1px solid currentColor}
+.sc-progress{height:3px;background:var(--border);border-radius:3px;margin-top:8px;overflow:hidden}
+.sc-bar{height:100%;background:linear-gradient(90deg,var(--cyan),var(--purple));border-radius:3px;transition:width .5s}
+
+/* ── ACHIEVEMENTS ── */
+.ach-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ach-card{background:rgba(255,255,255,0.02);border:1.5px solid var(--border);border-radius:10px;
+  padding:10px;display:flex;flex-direction:column;align-items:center;gap:5px;position:relative}
+.ach-card.unlocked{border-color:rgba(255,204,0,0.4);background:rgba(255,204,0,0.04)}
+.ach-icon{font-size:1.8rem;filter:grayscale(1)}
+.ach-card.unlocked .ach-icon{filter:none}
+.ach-name{font-family:'Orbitron',sans-serif;font-size:0.52rem;letter-spacing:0.08em;text-align:center}
+.ach-desc{font-size:0.45rem;color:#2a4a6a;text-align:center;line-height:1.4}
+.ach-prog{width:100%;height:3px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:2px}
+.ach-bar{height:100%;background:var(--gold);border-radius:3px}
+.ach-badge{position:absolute;top:5px;right:5px;font-size:0.4rem;color:var(--gold);
+  background:rgba(255,204,0,0.12);border:1px solid rgba(255,204,0,0.3);border-radius:8px;padding:1px 5px}
+.ach-reward{font-size:0.45rem;color:var(--gold);display:flex;align-items:center;gap:2px}
+
+/* ── DAILY CHALLENGES ── */
+.daily-header{background:linear-gradient(135deg,rgba(255,204,0,0.08),rgba(204,68,255,0.08));
+  border:1px solid rgba(255,204,0,0.2);border-radius:12px;padding:14px;margin-bottom:12px}
+.daily-timer{font-family:'Orbitron',sans-serif;font-size:1.2rem;color:var(--gold);text-align:center;font-weight:700}
+.daily-sub{font-size:0.55rem;color:#2a5a7a;text-align:center;letter-spacing:0.15em;margin-top:3px}
+.challenge-card{background:rgba(255,255,255,0.02);border:1.5px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;transition:all .2s;display:flex;gap:12px;align-items:center}
+.challenge-card:active{transform:scale(0.98)}
+.challenge-card.done{border-color:rgba(0,255,136,0.35);opacity:0.7}
+.cc-icon{font-size:2rem;flex-shrink:0}
+.cc-info{flex:1}
+.cc-name{font-family:'Orbitron',sans-serif;font-size:0.65rem;letter-spacing:0.1em;margin-bottom:3px}
+.cc-desc{font-size:0.55rem;color:#2a5a7a;line-height:1.4}
+.cc-reward{display:flex;align-items:center;gap:4px;margin-top:5px;font-size:0.52rem;color:var(--gold)}
+.cc-badge{flex-shrink:0;font-size:1.2rem}
+
+/* ── LEADERBOARD ── */
+.lb-tabs{display:flex;gap:4px;margin-bottom:12px}
+.lb-tab{flex:1;padding:7px;background:transparent;border:1px solid var(--border);border-radius:8px;
+  color:#2a4a6a;font-family:'Share Tech Mono',monospace;font-size:0.5rem;letter-spacing:0.1em;cursor:pointer;text-align:center;transition:all .15s}
+.lb-tab.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,240,255,0.06)}
+.lb-row{display:flex;align-items:center;gap:10px;padding:10px 12px;
+  border-radius:8px;margin-bottom:4px;background:rgba(255,255,255,0.02)}
+.lb-row.you{background:rgba(0,240,255,0.06);border:1px solid rgba(0,240,255,0.2)}
+.lb-row.top1{background:rgba(255,204,0,0.06);border:1px solid rgba(255,204,0,0.2)}
+.lb-rank{font-family:'Orbitron',sans-serif;font-size:0.85rem;font-weight:700;min-width:26px;color:#2a4a6a}
+.lb-row.top1 .lb-rank{color:var(--gold)}.lb-row.you .lb-rank{color:var(--cyan)}
+.lb-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0}
+.lb-info{flex:1}
+.lb-name{font-size:0.62rem;letter-spacing:0.05em}
+.lb-meta{font-size:0.48rem;color:#2a4a6a;margin-top:1px}
+.lb-score{font-family:'Orbitron',sans-serif;font-size:0.7rem;font-weight:700;color:var(--cyan)}
+.lb-row.top1 .lb-score{color:var(--gold)}
+
+/* ── MULTIPLAYER ── */
+.mp-header{text-align:center;padding:16px;border-bottom:1px solid var(--border)}
+.mp-title{font-family:'Orbitron',sans-serif;font-size:1rem;letter-spacing:0.2em;color:var(--cyan);margin-bottom:4px}
+.mp-sub{font-size:0.55rem;color:#2a5a7a;letter-spacing:0.1em}
+.mp-players{display:flex;gap:10px;padding:14px;justify-content:center}
+.mp-player{flex:1;max-width:140px;background:rgba(255,255,255,0.02);border:2px solid var(--border);
+  border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.mp-player.active{border-color:var(--cyan);box-shadow:0 0 16px rgba(0,240,255,0.15)}
+.mp-player.p2{border-color:var(--purple)}
+.mp-player.p2.active{box-shadow:0 0 16px rgba(204,68,255,0.15)}
+.mp-avatar{font-size:2.5rem}
+.mp-pname{font-family:'Orbitron',sans-serif;font-size:0.6rem;letter-spacing:0.1em}
+.mp-pscore{font-family:'Orbitron',sans-serif;font-size:1.2rem;font-weight:700}
+.mp-p1score{color:var(--cyan)}.mp-p2score{color:var(--purple)}
+.mp-turn{font-size:0.5rem;color:#2a5a7a;letter-spacing:0.15em}
+.mp-vs{font-family:'Orbitron',sans-serif;font-size:1.4rem;color:#1a3a5a;align-self:center}
+.mp-info{padding:0 14px;text-align:center;font-size:0.58rem;color:#2a5a7a;line-height:1.6}
+.mp-start-btn{margin:14px;padding:14px;background:transparent;border:2px solid var(--cyan);border-radius:10px;
+  color:var(--cyan);font-family:'Orbitron',sans-serif;font-size:0.7rem;letter-spacing:0.2em;cursor:pointer;transition:all .2s}
+.mp-start-btn:active{background:rgba(0,240,255,0.15)}
+
+/* ── SETTINGS ── */
+.settings-section{margin-bottom:16px}
+.settings-title{font-family:'Orbitron',sans-serif;font-size:0.6rem;letter-spacing:0.25em;color:#2a5a7a;
+  text-transform:uppercase;padding-bottom:6px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.03)}
+.setting-label{font-size:0.62rem;color:var(--white)}
+.setting-sub{font-size:0.48rem;color:#2a5a7a;margin-top:2px}
+/* Toggle switch */
+.toggle{width:40px;height:22px;background:var(--border);border-radius:11px;position:relative;cursor:pointer;transition:background .25s;flex-shrink:0}
+.toggle.on{background:var(--cyan)}
+.toggle::after{content:'';position:absolute;width:16px;height:16px;background:#fff;border-radius:50%;top:3px;left:3px;transition:transform .25s;box-shadow:0 1px 4px rgba(0,0,0,0.4)}
+.toggle.on::after{transform:translateX(18px)}
+/* Slider */
+.slider-wrap{display:flex;align-items:center;gap:8px;width:130px}
+.range-input{-webkit-appearance:none;width:100px;height:3px;background:var(--border);border-radius:3px;outline:none}
+.range-input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;background:var(--cyan);border-radius:50%;cursor:pointer}
+.range-val{color:var(--cyan);font-size:0.55rem;min-width:24px;text-align:right}
+/* Color pickers */
+.theme-strip{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.theme-swatch{width:32px;height:32px;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:all .2s;display:flex;align-items:center;justify-content:center;font-size:1rem}
+.theme-swatch.active{border-color:white;box-shadow:0 0 10px rgba(255,255,255,0.4)}
+
+/* ── STORE ── */
+.store-tabs{display:flex;padding:0 12px;gap:3px;margin-top:8px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+.store-tabs::-webkit-scrollbar{display:none}
+.s-tab{padding:5px 12px;background:transparent;border:1px solid var(--border);border-radius:16px;
+  color:#2a4a6a;font-family:'Share Tech Mono',monospace;font-size:0.52rem;letter-spacing:0.08em;cursor:pointer;white-space:nowrap;transition:all .15s;flex-shrink:0}
+.s-tab.active{border-color:var(--gold);color:var(--gold);background:rgba(255,204,0,0.07)}
+.store-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding-bottom:16px}
+.sc{background:rgba(255,255,255,0.02);border:1.5px solid var(--border);border-radius:10px;
+  padding:12px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;cursor:pointer;transition:all .2s}
+.sc:active{transform:scale(0.97)}
+.sc.owned{border-color:rgba(0,255,136,0.35)}
+.sc.equipped{border-color:var(--gold);box-shadow:0 0 14px rgba(255,204,0,0.12)}
+.sc-prev{width:66px;height:66px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:2rem;background:rgba(255,255,255,0.03)}
+.sc-name{font-family:'Orbitron',sans-serif;font-size:0.58rem;letter-spacing:0.08em;text-align:center}
+.sc-desc{font-size:0.46rem;color:#2a4a6a;text-align:center;line-height:1.3}
+.sc-price{display:flex;align-items:center;gap:3px;font-size:0.5rem;color:var(--gold)}
+.sc-badge{position:absolute;top:5px;right:5px;font-size:0.38rem;padding:1px 5px;border-radius:8px;border:1px solid}
+.sc-badge.own-b{color:var(--green);border-color:rgba(0,255,136,0.3);background:rgba(0,255,136,0.08)}
+.sc-badge.eq-b{color:var(--gold);border-color:rgba(255,204,0,0.35);background:rgba(255,204,0,0.08)}
+.sc-btn{width:100%;padding:5px;background:transparent;border:1px solid rgba(255,204,0,0.4);border-radius:6px;
+  color:var(--gold);font-family:'Share Tech Mono',monospace;font-size:0.45rem;letter-spacing:0.08em;cursor:pointer;transition:all .15s}
+.sc-btn:active{background:rgba(255,204,0,0.1)}
+.sc-btn.eq-btn{border-color:rgba(0,240,255,0.4);color:var(--cyan)}
+.sc-btn.disabled{opacity:0.35;cursor:not-allowed}
+
+/* ── WIN / LOSE ── */
+.win-overlay{position:fixed;inset:0;
+  background:radial-gradient(ellipse 90% 90% at 50% 50%,rgba(0,6,20,0.97) 0%,rgba(0,0,6,0.99) 100%);
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:80;
+  backdrop-filter:blur(8px) saturate(150%);}
+.win-overlay.show{display:flex;animation:winReveal .5s cubic-bezier(0.34,1.7,0.64,1) both;}
+@keyframes winReveal{from{opacity:0;transform:scale(0.85) translateY(12px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.win-overlay::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 50%,rgba(0,240,255,0.09) 0%,transparent 60%),
+    radial-gradient(ellipse 50% 70% at 50% 50%,rgba(204,68,255,0.07) 0%,transparent 60%);
+  animation:winGlowPulse 2s ease-in-out infinite alternate;}
+@keyframes winGlowPulse{0%{opacity:0.5;transform:scale(0.94)}100%{opacity:1;transform:scale(1.06)}}
+.win-crystal{font-size:4rem;animation:wcp 2s ease-in-out infinite alternate;
+  filter:drop-shadow(0 0 20px rgba(0,240,255,0.9)) drop-shadow(0 0 45px rgba(204,68,255,0.5)) drop-shadow(0 0 80px rgba(0,240,255,0.25));}
+@keyframes wcp{
+  from{transform:scale(0.82) rotate(-6deg);filter:brightness(0.7) drop-shadow(0 0 12px rgba(0,240,255,0.5));}
+  to{transform:scale(1.22) rotate(6deg);filter:brightness(1.65) drop-shadow(0 0 38px rgba(0,240,255,1)) drop-shadow(0 0 70px rgba(204,68,255,0.6));}}
+.win-title{font-family:'Orbitron',sans-serif;font-weight:900;font-size:2.1rem;
+  background:linear-gradient(90deg,#ff2255,#ffcc00,#00ff88,#00f0ff,#cc44ff,#ff2255);
+  background-size:300%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:rbShift 1s linear infinite;
+  filter:drop-shadow(0 0 20px rgba(0,240,255,0.8));}
+.win-sub{color:rgba(0,200,240,0.42);font-size:0.57rem;letter-spacing:0.22em;text-align:center;font-family:'Rajdhani',sans-serif;font-weight:600;}
+.win-stats{display:flex;gap:16px;
+  background:linear-gradient(160deg,rgba(0,240,255,0.07),rgba(204,68,255,0.05));
+  border:1px solid rgba(0,240,255,0.15);border-top:1px solid rgba(0,240,255,0.28);
+  border-radius:16px;padding:13px 20px;
+  box-shadow:0 0 35px rgba(0,240,255,0.08), 0 4px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(0,240,255,0.12);}
+.ws{display:flex;flex-direction:column;align-items:center;gap:3px}
+.ws-v{font-family:'Orbitron',sans-serif;font-size:0.92rem;font-weight:700;
+  text-shadow:0 0 12px currentColor, 0 0 25px currentColor;}
+.ws-l{font-size:0.39rem;color:rgba(0,190,230,0.32);letter-spacing:0.16em;text-transform:uppercase;font-family:'Rajdhani',sans-serif;}
+.win-coin{display:flex;align-items:center;gap:7px;
+  background:linear-gradient(135deg,rgba(255,204,0,0.12),rgba(255,136,0,0.06));
+  border:1px solid rgba(255,204,0,0.28);border-top:1px solid rgba(255,204,0,0.45);
+  border-radius:28px;padding:8px 20px;
+  box-shadow:0 0 22px rgba(255,204,0,0.12), 0 4px 16px rgba(0,0,0,0.3);}
+.win-coin span{color:var(--gold);font-family:'Orbitron',sans-serif;font-size:0.84rem;font-weight:700;
+  text-shadow:0 0 14px rgba(255,204,0,0.8), 0 0 30px rgba(255,204,0,0.35);}
+
+.win-btns{display:flex;gap:12px;margin-top:4px}
+.wbtn{padding:12px 22px;
+  background:linear-gradient(160deg,rgba(0,15,35,0.6),rgba(0,4,12,0.8));
+  border:1.5px solid;border-top-width:2px;border-radius:12px;
+  font-family:'Orbitron',sans-serif;font-size:0.55rem;letter-spacing:0.16em;cursor:pointer;
+  transition:all .22s cubic-bezier(0.2,0.9,0.3,1.1);
+  position:relative;overflow:hidden;
+  box-shadow:0 4px 20px rgba(0,0,0,0.5);}
+.wbtn::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.06) 0%,transparent 55%);pointer-events:none;}
+.wbtn::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.08),transparent);
+  transition:left 0.4s;}
+.wbtn:active::after{left:150%;}
+.wbtn:active{transform:scale(0.91) translateY(1px);filter:brightness(1.4);}
+.wbtn.cy{border-color:rgba(0,240,255,0.55);color:var(--cyan);
+  box-shadow:0 0 20px rgba(0,240,255,0.15), 0 4px 20px rgba(0,0,0,0.5);}
+.wbtn.cy:active{background:rgba(0,240,255,0.12);box-shadow:0 0 35px rgba(0,240,255,0.35), 0 0 70px rgba(0,240,255,0.1);}
+.wbtn.gd{border-color:rgba(255,204,0,0.55);color:var(--gold);
+  box-shadow:0 0 20px rgba(255,204,0,0.12), 0 4px 20px rgba(0,0,0,0.5);}
+.wbtn.gd:active{background:rgba(255,204,0,0.12);box-shadow:0 0 35px rgba(255,204,0,0.3), 0 0 70px rgba(255,204,0,0.1);}
+
+/* ── LEVELS PANEL ── */
+.lv-card{display:flex;align-items:center;gap:9px;padding:9px 14px;border-bottom:1px solid rgba(255,255,255,0.03);cursor:pointer;transition:background .15s;flex-shrink:0}
+.lv-card:active{background:rgba(0,240,255,0.04)}
+.lv-card.cur{background:rgba(0,240,255,0.05)}
+.lv-num{font-family:'Orbitron',sans-serif;font-weight:700;font-size:0.82rem;min-width:28px;color:#1a3a5a}
+.lv-card.cur .lv-num{color:var(--cyan)}.lv-card.solved .lv-num{color:var(--green)}
+.lv-info{flex:1}.lv-name{font-family:'Orbitron',sans-serif;font-size:0.62rem;letter-spacing:0.08em;margin-bottom:1px}
+.lv-meta{font-size:0.46rem;color:#1a3a5a;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lv-diff{padding:1px 5px;border-radius:7px;border:1px solid currentColor}
+.lv-badge{font-size:0.85rem;min-width:14px;text-align:center}
+.lv-dots{display:flex;gap:2px;margin-top:2px}
+.lv-dot{width:5px;height:5px;border-radius:50%}
+.load-more-btn{padding:12px;text-align:center;color:#1a3a5a;font-size:0.58rem;letter-spacing:0.18em;cursor:pointer}
+.load-more-btn:active{color:var(--cyan)}
+
+/* ── TOAST & PARTICLES ── */
+.toast{position:fixed;top:64px;left:50%;transform:translateX(-50%) translateY(-10px);
+  background:linear-gradient(160deg,rgba(0,6,18,0.97),rgba(0,3,12,0.99));
+  border-radius:28px;padding:8px 20px;font-family:'Rajdhani',sans-serif;font-size:0.62rem;font-weight:600;
+  color:var(--white);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;
+  white-space:nowrap;z-index:999;letter-spacing:0.08em;
+  border:1px solid rgba(0,240,255,0.15);border-top:1px solid rgba(0,240,255,0.3);
+  box-shadow:0 0 30px rgba(0,240,255,0.12), 0 4px 20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(0,240,255,0.08);
+  backdrop-filter:blur(20px);}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.ach-popup{position:fixed;bottom:calc(var(--tb-h)+12px);left:50%;transform:translateX(-50%) translateY(10px);
+  background:linear-gradient(135deg,rgba(0,5,15,0.98),rgba(0,8,20,0.98));
+  border:1px solid rgba(255,204,0,0.35);border-radius:14px;
+  padding:11px 18px;display:flex;align-items:center;gap:12px;z-index:95;
+  animation:achSlide .5s cubic-bezier(0.34,1.56,0.64,1) both;pointer-events:none;opacity:0;transition:opacity .4s;
+  box-shadow:0 0 24px rgba(255,204,0,0.1),0 8px 24px rgba(0,0,0,0.6);}
+.ach-popup.show{opacity:1}
+@keyframes achSlide{from{transform:translateX(-50%) translateY(20px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+.ach-popup-icon{font-size:2rem;filter:drop-shadow(0 0 8px rgba(255,204,0,0.6));}
+.ach-popup-info{display:flex;flex-direction:column}
+.ach-popup-name{font-family:'Orbitron',sans-serif;font-size:0.62rem;color:var(--gold);letter-spacing:0.1em;text-shadow:0 0 8px rgba(255,204,0,0.4);}
+.ach-popup-sub{font-size:0.48rem;color:rgba(0,180,220,0.5);margin-top:2px;font-family:'Rajdhani',sans-serif;}
+.coin-fly{position:fixed;font-size:1.3rem;pointer-events:none;z-index:96;animation:cfAnim 1s ease-out forwards;
+  filter:drop-shadow(0 0 6px rgba(255,204,0,0.8));}
+@keyframes cfAnim{0%{opacity:1;transform:scale(1) translateY(0)}30%{transform:scale(1.4) translateY(-20px)}100%{opacity:0;transform:scale(0.8) translateY(-70px)}}
+.mp-indicator{position:fixed;top:62px;left:50%;transform:translateX(-50%);
+  background:rgba(0,5,15,0.95);border:1px solid rgba(0,240,255,0.2);border-radius:22px;
+  padding:5px 16px;font-size:0.55rem;letter-spacing:0.12em;z-index:20;pointer-events:none;
+  backdrop-filter:blur(12px);box-shadow:0 0 15px rgba(0,240,255,0.1);}
+
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+.canvas-wrap{flex:1}
+
+/* ══ CHALLENGE MODE ══ */
+.ch-badge{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Orbitron',sans-serif;font-size:0.38rem;letter-spacing:0.12em;
+  padding:2px 7px;border-radius:20px;border:1px solid #ff2255;
+  color:#ff2255;background:rgba(255,34,85,0.08);white-space:nowrap;
+}
+#ch-bar-wrap{
+  position:absolute;bottom:0;left:0;right:0;height:3px;
+  background:rgba(255,34,85,0.1);z-index:20;
+}
+#ch-bar{height:100%;background:linear-gradient(90deg,#ff2255,#ff8800);width:100%;transition:width 1s linear}
+#ch-panel{
+  position:fixed;inset:0;background:rgba(1,2,5,0.97);z-index:200;
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  padding:20px;
+}
+#ch-panel.show{display:flex}
+.ch-title{font-family:'Orbitron',sans-serif;font-weight:900;font-size:1.3rem;letter-spacing:0.25em;
+  background:linear-gradient(90deg,#ff2255,#ff8800,#ffcc00);-webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;background-clip:text;text-align:center}
+.ch-desc{font-size:0.6rem;color:#3a6a8a;text-align:center;line-height:1.8;max-width:300px}
+.ch-rules{background:rgba(255,34,85,0.05);border:1px solid rgba(255,34,85,0.2);border-radius:12px;
+  padding:14px;width:100%;max-width:320px}
+.ch-rule{font-size:0.55rem;color:#4a6a8a;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.03);line-height:1.6}
+.ch-rule:last-child{border-bottom:none}
+.ch-rule span{color:#ff8800}
+.ch-start{width:100%;max-width:320px;padding:14px;background:transparent;
+  border:2px solid #ff2255;border-radius:10px;color:#ff2255;
+  font-family:'Orbitron',sans-serif;font-size:0.7rem;letter-spacing:0.2em;cursor:pointer;
+  box-shadow:0 0 20px rgba(255,34,85,0.15);transition:all .2s;text-align:center}
+.ch-start:active{background:rgba(255,34,85,0.15)}
+#ch-hud{
+  position:absolute;top:52px;left:0;right:0;
+  display:none;align-items:center;justify-content:space-between;
+  padding:4px 12px;background:rgba(255,34,85,0.06);
+  border-bottom:1px solid rgba(255,34,85,0.15);z-index:15;font-size:0.52rem;
+}
+#ch-hud.show{display:flex}
+.ch-hud-item{display:flex;flex-direction:column;align-items:center}
+.ch-hud-label{font-size:0.36rem;letter-spacing:0.15em;color:#2a3a4a}
+.ch-hud-val{font-family:'Orbitron',sans-serif;font-size:0.72rem;font-weight:700}
+#ch-lives-dots{display:flex;gap:3px}
+.life-dot{width:8px;height:8px;border-radius:50%;background:#ff2255;box-shadow:0 0 5px #ff2255;transition:all .3s}
+.life-dot.lost{background:#1a1a2a;box-shadow:none}
+.ch-lv-name{font-family:'Orbitron',sans-serif;font-size:0.58rem;letter-spacing:0.1em;color:#ff8800}
+/* challenge level cards in panel */
+.ch-lvl-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%;max-width:340px;margin-top:4px}
+.ch-lvl-card{aspect-ratio:1;background:rgba(255,34,85,0.05);border:1px solid rgba(255,34,85,0.15);
+  border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;cursor:pointer;transition:all .2s;font-size:0.38rem;color:#2a4a6a}
+.ch-lvl-card:active{transform:scale(0.9)}
+.ch-lvl-card.solved{border-color:rgba(0,255,136,0.35);background:rgba(0,255,136,0.06);color:var(--green)}
+.ch-lvl-card.locked{opacity:0.35;cursor:not-allowed}
+.ch-lvl-card.current{border-color:#ff2255;color:#ff2255;box-shadow:0 0 10px rgba(255,34,85,0.2)}
+.ch-lvl-num{font-family:'Orbitron',sans-serif;font-size:0.65rem;font-weight:700}
+</style>
+</head>
+<body>
+
+<!-- ════ MAIN MENU ════ -->
+<div id="main-menu">
+  <div class="mm-bg" id="mm-bg"></div>
+  <div class="mm-hex-bg"></div>
+  <div style="position:relative;display:flex;flex-direction:column;align-items:center">
+    <div class="mm-logo">REFRACT</div>
+    <div class="mm-sub">∞ CHALLENGE EDITION · 20 MIND-BENDING LEVELS</div>
+    <div class="mm-coins-display">🪙 <span id="mm-coins">50</span> COINS</div>
+    <button class="mm-btn primary" onclick="startGame('free')">▶ PLAY</button>
+    <button class="mm-btn" style="border-color:#ff2255;color:#ff2255;box-shadow:0 0 20px rgba(255,34,85,0.2)" onclick="startChallengeMode()">🧠 MIND CHALLENGE</button>
+    <button class="mm-btn secondary" onclick="showPanel('story-panel')">📖 STORY MODE</button>
+    <button class="mm-btn green" onclick="showPanel('daily-panel')">⚡ DAILY CHALLENGE</button>
+    <button class="mm-btn gold" onclick="startMultiplayer()">👥 2 PLAYER</button>
+    <button class="mm-btn" style="border-color:#4a6a8a;color:#4a6a8a" onclick="showTutorial()">❓ HOW TO PLAY</button>
+    <button class="mm-btn" style="border-color:#4a6a8a;color:#4a6a8a" onclick="showPanel('leaderboard-panel')">🏆 LEADERBOARD</button>
+    <div class="mm-version">v4.0 CHALLENGE · 20 Hand-Crafted Mind-Bending Levels</div>
+  </div>
+</div>
+
+<!-- ════ GAME UI ════ -->
+<header id="game-header" style="display:none">
+  <div class="logo">REFRACT<sub>∞</sub></div>
+  <div class="diff-badge d-easy" id="diff-badge">EASY</div>
+  <div class="hud">
+    <div class="hud-item"><span class="hud-label">LVL</span><span class="hud-val" id="hud-lv">1</span></div>
+    <div class="hud-item"><span class="hud-label">SCORE</span><span class="hud-val" id="hud-sc">0</span></div>
+    <div class="coin-pill" onclick="openStore()">🪙<span id="hud-co" style="color:var(--gold);font-size:0.72rem;font-weight:bold">50</span></div>
+  </div>
+</header>
+
+<div class="canvas-wrap" id="game-canvas-wrap" style="display:none"><canvas id="gc"></canvas></div>
+
+<!-- TOOLBAR -->
+<div class="toolbar" id="toolbar" style="display:none">
+  <div class="tb-row">
+    <button class="tbtn active" onclick="selTool(this,'mirror')"><span class="ti">◇</span><span>MIRROR</span></button>
+    <button class="tbtn" onclick="selTool(this,'prism')"><span class="ti">△</span><span>PRISM</span></button>
+    <button class="tbtn" onclick="selTool(this,'splitter')"><span class="ti" style="color:var(--orange)">✦</span><span>SPLIT</span></button>
+    <button class="tbtn" onclick="selTool(this,'portal')"><span class="ti" style="color:var(--purple)">⬡</span><span>PORT</span></button>
+    <button class="tbtn" onclick="selTool(this,'mixer')"><span class="ti" style="color:var(--pink)">◉</span><span>MIX</span></button>
+    <button class="tbtn" onclick="adGatedAction('erase', this)"><span class="ti">✕</span><span>ERASE</span></button>
+    <div class="tsep"></div>
+    <button class="abtn gold" onclick="rotLast()"><span style="font-size:1.1rem">↻</span><span>ROT</span></button>
+    <button class="abtn red" onclick="adGatedAction('undo')"><span style="font-size:0.9rem">↩</span><span>UNDO</span></button>
+    <button class="abtn red" onclick="resetLv()"><span style="font-size:0.95rem">⟳</span><span>RESET</span></button>
+    <button class="abtn cyan" onclick="toggleLvPanel()" id="lv-btn"><span style="font-size:0.95rem">☰</span><span>LVL</span></button>
+    <button class="abtn sto" onclick="openStore()"><span style="font-size:0.95rem">🛒</span><span>SHOP</span></button>
+    <button class="abtn" style="color:#4a6a8a" onclick="goHome()"><span style="font-size:0.9rem">⌂</span><span>HOME</span></button>
+  </div>
+  <div class="tb-row">
+    <span style="color:#1a3a5a;font-size:0.38rem;flex-shrink:0;padding:0 2px">FILTER→</span>
+    <button class="tbtn fr" onclick="selTool(this,'filter_red')"><span class="ti" style="color:#ff2255">▣</span><span style="color:#ff2255">RED</span></button>
+    <button class="tbtn fo" onclick="selTool(this,'filter_orange')"><span class="ti" style="color:#ff8800">▣</span><span style="color:#ff8800">ORG</span></button>
+    <button class="tbtn fy" onclick="selTool(this,'filter_yellow')"><span class="ti" style="color:#ffcc00">▣</span><span style="color:#ffcc00">YLW</span></button>
+    <button class="tbtn fg" onclick="selTool(this,'filter_green')"><span class="ti" style="color:#00ff88">▣</span><span style="color:#00ff88">GRN</span></button>
+    <button class="tbtn fb" onclick="selTool(this,'filter_blue')"><span class="ti" style="color:#00f0ff">▣</span><span style="color:#00f0ff">BLU</span></button>
+    <button class="tbtn fp" onclick="selTool(this,'filter_purple')"><span class="ti" style="color:#cc44ff">▣</span><span style="color:#cc44ff">PRP</span></button>
+    <button class="tbtn fk" onclick="selTool(this,'filter_pink')"><span class="ti" style="color:#ff44aa">▣</span><span style="color:#ff44aa">PNK</span></button>
+    <div class="tsep"></div>
+    <button class="abtn cyan" onclick="showPanel('ach-panel')"><span style="font-size:0.9rem">🏅</span><span>ACH</span></button>
+    <button class="abtn" style="color:var(--green);border-color:rgba(0,255,136,0.25)" onclick="showPanel('daily-panel')"><span style="font-size:0.9rem">⚡</span><span>DAILY</span></button>
+    <div class="tsep"></div>
+    <button class="abtn" style="color:#ffcc00;border-color:rgba(255,204,0,0.35)" onclick="adGatedAction('hint')"><span style="font-size:0.9rem">💡</span><span>HINT</span></button>
+    <button class="abtn" style="color:#cc44ff;border-color:rgba(204,68,255,0.35)" onclick="adGatedAction('skip')"><span style="font-size:0.9rem">⏭</span><span>SKIP</span></button>
+  </div>
+</div>
+
+<!-- MP TURN INDICATOR -->
+<div class="mp-indicator" id="mp-ind" style="display:none">PLAYER 1 TURN</div>
+
+<!-- ══ CHALLENGE MODE INTRO PANEL ══ -->
+<div id="ch-panel">
+  <div class="ch-title">🧠 MIND CHALLENGE</div>
+  <div class="ch-desc">Carefully handcrafted puzzles designed to break your brain. No random generation — pure evil design.</div>
+  <div class="ch-rules">
+    <div class="ch-rule">⏱ <span>TIMER:</span> Each level has a time limit. Run out = lose a life.</div>
+    <div class="ch-rule">❤️ <span>LIVES:</span> 3 lives total. Lose all = game over.</div>
+    <div class="ch-rule">🔒 <span>FIXED PIECES:</span> More fixed mirrors. You have fewer free slots.</div>
+    <div class="ch-rule">🌈 <span>COLOR CHAINS:</span> Beams must transform through exact color sequences.</div>
+    <div class="ch-rule">🪞 <span>MULTI-BOUNCE:</span> Beam bounces 8+ times before hitting target.</div>
+    <div class="ch-rule">⚡ <span>BONUS:</span> Solve fast for max score multiplier!</div>
+  </div>
+  <div class="ch-lvl-grid" id="ch-lvl-grid"></div>
+  <button class="ch-start" id="ch-start-btn" onclick="beginChallenge(chSelectedLv)">▶ START CHALLENGE</button>
+  <button style="background:transparent;border:none;color:#2a4a6a;font-family:Share Tech Mono,monospace;font-size:0.52rem;cursor:pointer;margin-top:4px" onclick="document.getElementById('ch-panel').classList.remove('show');document.getElementById('main-menu').classList.remove('hide')">← BACK TO MENU</button>
+</div>
+
+<!-- ══ CHALLENGE HUD (in-game) ══ -->
+<div id="ch-hud">
+  <div class="ch-hud-item">
+    <span class="ch-hud-label">TIME</span>
+    <span class="ch-hud-val" id="ch-timer" style="color:#ff2255">60</span>
+  </div>
+  <div class="ch-hud-item">
+    <span class="ch-lv-name" id="ch-lv-name">THE MAZE</span>
+  </div>
+  <div class="ch-hud-item">
+    <span class="ch-hud-label">LIVES</span>
+    <div id="ch-lives-dots">
+      <div class="life-dot" id="ld0"></div>
+      <div class="life-dot" id="ld1"></div>
+      <div class="life-dot" id="ld2"></div>
+    </div>
+  </div>
+</div>
+
+<!-- WIN OVERLAY -->
+<canvas id="win-particles" style="position:fixed;inset:0;z-index:79;pointer-events:none;display:none;"></canvas>
+<div class="win-overlay" id="win-ov">
+  <div class="win-crystal">✦</div>
+  <div class="win-title">SOLVED!</div>
+  <div class="win-sub" id="win-sub">LEVEL 1 — EASY</div>
+  <div class="win-stats">
+    <div class="ws"><span class="ws-v" id="ws-pts" style="color:var(--cyan)">500</span><span class="ws-l">Points</span></div>
+    <div class="ws"><span class="ws-v" id="ws-mv" style="color:var(--purple)">3</span><span class="ws-l">Moves</span></div>
+    <div class="ws"><span class="ws-v" id="ws-col" style="color:var(--pink)">2</span><span class="ws-l">Colors</span></div>
+  </div>
+  <div class="win-coin">🪙 <span id="wc-earned">+5</span></div>
+  <!-- Rewarded Ad Button -->
+  <button id="reward-ad-btn" onclick="watchAdForCoins()" style="
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    background:linear-gradient(135deg,rgba(255,204,0,0.15),rgba(255,136,0,0.15));
+    border:1.5px solid rgba(255,204,0,0.5);border-radius:10px;
+    color:#ffcc00;font-family:'Share Tech Mono',monospace;font-size:0.6rem;
+    letter-spacing:0.1em;padding:9px 20px;cursor:pointer;width:220px;
+    box-shadow:0 0 14px rgba(255,204,0,0.1)">
+    📺 Watch Ad → Get 50 🪙
+  </button>
+  <div class="win-btns">
+    <button class="wbtn cy" onclick="resetLv()">RETRY</button>
+    <button class="wbtn gd" onclick="nextLv()">NEXT →</button>
+  </div>
+</div>
+
+<!-- GAME PANELS -->
+<div class="game-panel" id="lv-panel">
+  <div class="panel-header">
+    <div class="panel-title" style="color:var(--cyan)">∞ LEVELS</div>
+    <button class="close-x" onclick="toggleLvPanel()">✕</button>
+  </div>
+  <div style="flex:1;overflow-y:auto"><div id="lv-list"></div><div class="load-more-btn" onclick="renderMoreLvs()">▼ MORE</div></div>
+</div>
+
+<!-- FULL PANELS -->
+<!-- STORY -->
+<div class="panel" id="story-panel">
+  <div class="panel-header">
+    <div class="panel-title" style="color:var(--purple)">📖 STORY MODE</div>
+    <button class="close-x" onclick="hidePanel('story-panel')">✕</button>
+  </div>
+  <div class="panel-body" id="story-body"></div>
+</div>
+
+<!-- TUTORIAL -->
+<div class="panel" id="tut-panel">
+  <div class="panel-header">
+    <div class="panel-title" style="color:var(--cyan)">❓ HOW TO PLAY</div>
+    <div class="tut-progress" id="tut-prog"></div>
+  </div>
+  <div id="tut-steps" style="flex:1;display:flex;flex-direction:column;position:relative"></div>
+</div>
+
+<!-- ACHIEVEMENTS -->
+<div class="panel" id="ach-panel">
+  <div class="panel-header">
+    <div class="panel-title" style="color:var(--gold)">🏅 ACHIEVEMENTS</div>
+    <button class="close-x" onclick="hidePanel('ach-panel')">✕</button>
+  </div>
+  <div class="panel-body"><div class="ach-grid" id="ach-grid"></div></div>
+</div>
+
+<!-- DAILY CHALLENGES -->
+<div class="panel" id="daily-panel">
+  <div class="panel-header">
+    <div class="panel-title" style="color:var(--green)">⚡ DAILY CHALLENGES</div>
+    <button class="close-x" onclick="hidePanel('daily-panel')">✕</button>
+  </div>
+  <div class="panel-body" id="daily-body"></div>
+</div>
+
+<!-- LEADERBOARD -->
+<div class="panel" id="leaderboard-panel">
+  <div class="panel-header">
+    <div class="panel-title" style="color:var(--gold)">🏆 LEADERBOARD</div>
+    <button class="close-x" onclick="hidePanel('leaderboard-panel')">✕</button>
+  </div>
+  <div class="panel-body" id="lb-body"></div>
+</div>
+
+<!-- MULTIPLAYER -->
+<div class="panel" id="mp-panel">
+  <div class="mp-header">
+    <div class="mp-title">👥 2 PLAYER MODE</div>
+    <div class="mp-sub">SAME DEVICE · TAKE TURNS</div>
+  </div>
+  <div class="mp-players">
+    <div class="mp-player active" id="mp-p1">
+      <div class="mp-avatar">🔵</div>
+      <div class="mp-pname">PLAYER 1</div>
+      <div class="mp-pscore mp-p1score" id="mp-s1">0</div>
+      <div class="mp-turn" id="mp-t1">YOUR TURN</div>
+    </div>
+    <div class="mp-vs">VS</div>
+    <div class="mp-player p2" id="mp-p2">
+      <div class="mp-avatar">🟣</div>
+      <div class="mp-pname">PLAYER 2</div>
+      <div class="mp-pscore mp-p2score" id="mp-s2">0</div>
+      <div class="mp-turn" id="mp-t2">WAITING...</div>
+    </div>
+  </div>
+  <div class="mp-info">Each player solves the same puzzle. Fewest moves wins! Player with most wins after 5 rounds takes the crown. 👑</div>
+  <button class="mp-start-btn" onclick="startMpGame()">▶ START MATCH</button>
+  <div style="padding:0 14px 14px">
+    <button style="width:100%;padding:10px;background:transparent;border:1px solid var(--border);border-radius:8px;color:#2a4a6a;font-family:Share Tech Mono,monospace;font-size:0.55rem;cursor:pointer" onclick="hidePanel('mp-panel')">← BACK</button>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="panel" id="settings-panel">
+  <div class="panel-header">
+    <div class="panel-title" style="color:var(--white)">⚙ SETTINGS</div>
+    <button class="close-x" onclick="hidePanel('settings-panel')">✕</button>
+  </div>
+  <div class="panel-body" id="settings-body"></div>
+</div>
+
+<!-- STORE -->
+<div class="panel" id="store-panel">
+  <div class="panel-header">
+    <div class="panel-title" style="color:var(--gold)">🛒 STORE</div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div style="display:flex;align-items:center;gap:4px;background:rgba(255,204,0,0.08);border:1px solid rgba(255,204,0,0.3);border-radius:20px;padding:3px 10px">🪙 <span id="store-coins" style="color:var(--gold);font-family:Orbitron,sans-serif;font-size:0.75rem;font-weight:700">50</span></div>
+      <button class="close-x" onclick="hidePanel('store-panel')">✕</button>
+    </div>
+  </div>
+  <div class="store-tabs" id="store-tabs"></div>
+  <div style="flex:1;overflow-y:auto;padding:10px"><div class="store-grid" id="store-grid"></div></div>
+</div>
+
+<!-- ══ AD GATE MODAL ══ -->
+<div id="ad-gate-modal" style="
+  display:none;position:fixed;inset:0;background:rgba(1,2,5,0.93);
+  z-index:999;flex-direction:column;align-items:center;justify-content:center;gap:0">
+  <div style="
+    background:linear-gradient(135deg,#010a14,#010e1e);
+    border:1.5px solid rgba(0,240,255,0.25);border-radius:18px;
+    padding:26px 22px;width:88%;max-width:320px;
+    display:flex;flex-direction:column;align-items:center;gap:14px;
+    box-shadow:0 0 40px rgba(0,240,255,0.08)">
+    <div id="agm-icon" style="font-size:2.6rem">📺</div>
+    <div id="agm-title" style="font-family:'Orbitron',sans-serif;font-size:0.85rem;font-weight:700;color:#00f0ff;letter-spacing:0.15em;text-align:center">FREE HINT</div>
+    <div id="agm-desc" style="font-size:0.6rem;color:#2a6a8a;text-align:center;line-height:1.7;max-width:250px">Ek short ad dekho aur <strong style="color:#ffcc00">HINT</strong> bilkul free pao!</div>
+    <button id="agm-watch-btn" onclick="agmConfirm()" style="
+      width:100%;padding:13px;
+      background:linear-gradient(135deg,rgba(0,240,255,0.12),rgba(0,240,255,0.06));
+      border:2px solid rgba(0,240,255,0.5);border-radius:10px;
+      color:#00f0ff;font-family:'Orbitron',sans-serif;font-size:0.68rem;
+      letter-spacing:0.15em;cursor:pointer;
+      box-shadow:0 0 16px rgba(0,240,255,0.1)">
+      📺 AD DEKHO — FREE PAO
+    </button>
+    <button onclick="agmClose()" style="
+      background:transparent;border:1px solid rgba(255,255,255,0.06);
+      border-radius:8px;color:#2a4a6a;font-family:'Share Tech Mono',monospace;
+      font-size:0.52rem;padding:8px 20px;cursor:pointer;letter-spacing:0.1em">
+      CANCEL
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="ach-popup" id="ach-popup"><div class="ach-popup-icon" id="ap-icon">🏅</div><div class="ach-popup-info"><div class="ach-popup-name" id="ap-name">ACHIEVEMENT!</div><div class="ach-popup-sub" id="ap-sub">Unlocked</div></div></div>
+
+<script>
+
+// ── roundRect polyfill (Android < API 33 / Chrome < 99) ──
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    r = Math.min(r, Math.min(w, h) / 2);
+    this.beginPath();
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    this.arcTo(x + w, y, x + w, y + r, r);
+    this.lineTo(x + w, y + h - r);
+    this.arcTo(x + w, y + h, x + w - r, y + h, r);
+    this.lineTo(x + r, y + h);
+    this.arcTo(x, y + h, x, y + h - r, r);
+    this.lineTo(x, y + r);
+    this.arcTo(x, y, x + r, y, r);
+    this.closePath();
+    return this;
+  };
+}
+
+// ══════════════════════════════════════════════
+//  REFRACT ∞ MEGA — Complete Game Engine
+// ══════════════════════════════════════════════
+
+// ── SOUND ENGINE ──
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+const SND = {
+  sfxOn: true, musicOn: true, sfxVol: 0.6, musicVol: 0.3,
+  init() { if (!audioCtx) try { audioCtx = new AudioCtx() } catch(e){} },
+  play(type) {
+    if (!this.sfxOn || !audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    const freqs = { place:[440,0.08], rotate:[330,0.06], win:[880,0.2], beam:[220,0.04],
+      coin:[660,0.1], unlock:[550,0.15], click:[200,0.05], error:[150,0.08] };
+    const [f,d] = freqs[type]||[300,0.1];
+    o.frequency.setValueAtTime(f, audioCtx.currentTime);
+    if(type==='win'){ o.frequency.exponentialRampToValueAtTime(f*2, audioCtx.currentTime+0.2) }
+    g.gain.setValueAtTime(this.sfxVol*0.3, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+d);
+    o.start(); o.stop(audioCtx.currentTime+d+0.02);
+  },
+  startBgMusic() {
+    if (!this.musicOn || !audioCtx) return;
+    // Simple ambient pulse
+  }
+};
+
+// ── COLORS ──
+const COLORS = {
+  white:'#ffffff',red:'#ff2255',orange:'#ff8800',yellow:'#ffcc00',green:'#00ff88',
+  blue:'#00f0ff',purple:'#cc44ff',pink:'#ff44aa',lime:'#aaff00',cyan:'#00f0ff'
+};
+const MIX = {'blue+green':'cyan','blue+red':'purple','green+red':'yellow','blue+purple':'pink',
+  'green+orange':'lime','orange+red':'red','blue+orange':'white','green+purple':'white',
+  'blue+yellow':'white','red+yellow':'orange'};
+const gHex = c => COLORS[c]||'#ffffff';
+const mixC = (a,b) => { if(a===b)return a; if(a==='white'||b==='white')return 'white'; return MIX[[a,b].sort().join('+')]||'white' };
+const prismSplit = c => ({white:['red','green','blue'],red:['red','orange'],orange:['red','yellow'],
+  yellow:['green','yellow'],green:['green','blue'],blue:['blue','purple'],purple:['blue','pink'],
+  pink:['red','purple'],lime:['green','yellow'],cyan:['green','blue']})[c]||['red','green','blue'];
+const filterPass = (b,f) => (b==='white')?f:(b===f)?f:null;
+
+// ── DIFFICULTY ──
+const DIFFS=[
+  {name:'EASY',  key:'easy',  max:4,  t:1,fn:1,cn:1},
+  {name:'MEDIUM',key:'medium',max:8,  t:2,fn:2,cn:2},
+  {name:'HARD',  key:'hard',  max:12, t:2,fn:3,cn:3},
+  {name:'EXPERT',key:'expert',max:16, t:3,fn:4,cn:4},
+  {name:'MASTER',key:'master',max:Infinity,t:4,fn:5,cn:5}
+];
+const getDiff=l=>{for(const d of DIFFS)if(l<=d.max)return d;return DIFFS[DIFFS.length-1]};
+
+// ── RNG ──
+const seededRng=s=>{return()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/0xffffffff}};
+const pick=(a,r)=>a[Math.floor(r()*a.length)];
+
+// ── LEVEL GENERATOR ──
+const ALL_CLR=['red','orange','yellow','green','blue','purple','pink'];
+const COLS=10,ROWS=9;
+let CELL=44, AF=0;
+
+// ══════════════════════════════════════════════════════
+//  HAND-CRAFTED MIND-CHALLENGING LEVELS
+//  Har level ek specific logic trick sikhata hai
+// ══════════════════════════════════════════════════════
+const HAND_LEVELS = [
+
+  // ── LEVEL 1: THE FIRST BOUNCE (Tutorial) ──
+  // Ek seedha mirror laga ke beam mod karo
+  {
+    name:'FIRST BOUNCE', difficulty:'EASY', diffKey:'easy', colorCount:1,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:5,y:4,needColor:null}],
+    fixed:[],
+    hint:'Mirror ko beam ke raste mein rakho aur rotate karo!'
+  },
+
+  // ── LEVEL 2: THE L-TURN ──
+  // Beam ko 90 degree do baar mod karo
+  {
+    name:'L-TURN', difficulty:'EASY', diffKey:'easy', colorCount:1,
+    source:{x:0,y:0,dir:'E',color:'white'},
+    targets:[{x:9,y:8,needColor:null}],
+    fixed:[],
+    hint:'Do mirrors chahiye — ek horizontally, ek vertically!'
+  },
+
+  // ── LEVEL 3: FIXED BLOCKER ──
+  // Ek fixed prism beam split karega — sahi target pe jaana padega
+  {
+    name:'SPLIT ROAD', difficulty:'EASY', diffKey:'easy', colorCount:1,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:9,y:4,needColor:null},{x:4,y:0,needColor:null}],
+    fixed:[{x:4,y:4,type:'prism',rot:0}],
+    hint:'Prism beam split karega — dono targets hit karne honge!'
+  },
+
+  // ── LEVEL 4: COLOR GATE ──
+  // White beam → filter lagao → sahi color target tak
+  {
+    name:'COLOR GATE', difficulty:'EASY', diffKey:'easy', colorCount:2,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:9,y:4,needColor:'red'}],
+    fixed:[],
+    hint:'Red filter beam ke raste mein lagao — white se red banega!'
+  },
+
+  // ── LEVEL 5: ZIGZAG ──
+  // Teen mirrors se beam ko zigzag karna hai
+  {
+    name:'ZIGZAG', difficulty:'MEDIUM', diffKey:'medium', colorCount:1,
+    source:{x:0,y:0,dir:'E',color:'white'},
+    targets:[{x:9,y:0,needColor:null}],
+    fixed:[{x:3,y:0,type:'mirror',rot:1},{x:3,y:8,type:'mirror',rot:0}],
+    hint:'Fixed mirrors hain — unke baad sahi angle pe mirror rakho!'
+  },
+
+  // ── LEVEL 6: RAINBOW SPLIT ──
+  // Prism se teen beams → teen alag targets alag color
+  {
+    name:'RAINBOW SPLIT', difficulty:'MEDIUM', diffKey:'medium', colorCount:3,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:4,needColor:'blue'},
+      {x:5,y:0,needColor:'red'},
+      {x:5,y:8,needColor:'green'}
+    ],
+    fixed:[{x:5,y:4,type:'prism',rot:0}],
+    hint:'Prism white light ko R,G,B mein todta hai — teeno targets alag color chahte hain!'
+  },
+
+  // ── LEVEL 7: PORTAL JUMP ──
+  // Beam wall ke aar-paar portal se bhejna
+  {
+    name:'PORTAL JUMP', difficulty:'MEDIUM', diffKey:'medium', colorCount:1,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:9,y:0,needColor:null}],
+    fixed:[{x:4,y:4,type:'mirror',rot:0}],
+    hint:'Portal pair lagao — ek jagah se beam andar, doosri jagah se bahar!'
+  },
+
+  // ── LEVEL 8: THE MAZE ──
+  // Multiple fixed mirrors ke beech se beam nikalna
+  {
+    name:'THE MAZE', difficulty:'MEDIUM', diffKey:'medium', colorCount:1,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:9,y:4,needColor:null}],
+    fixed:[
+      {x:2,y:4,type:'mirror',rot:0},{x:2,y:1,type:'mirror',rot:1},
+      {x:7,y:1,type:'mirror',rot:0},{x:7,y:7,type:'mirror',rot:1},
+      {x:2,y:7,type:'mirror',rot:0}
+    ],
+    hint:'Fixed mirrors ek path banate hain — unhe follow karo!'
+  },
+
+  // ── LEVEL 9: DOUBLE COLOR ──
+  // Do alag colored targets — ek prism + 2 filters
+  {
+    name:'DOUBLE COLOR', difficulty:'HARD', diffKey:'hard', colorCount:3,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:2,needColor:'red'},
+      {x:9,y:6,needColor:'blue'}
+    ],
+    fixed:[{x:5,y:4,type:'prism',rot:0}],
+    hint:'Prism do beams banao — ek ko red filter, doosre ko blue filter se guzaro!'
+  },
+
+  // ── LEVEL 10: THE BOUNCER ──
+  // Sirf 2 moves mein solve karna hai (efficiency challenge)
+  {
+    name:'THE BOUNCER', difficulty:'HARD', diffKey:'hard', colorCount:1,
+    source:{x:0,y:0,dir:'S',color:'white'},
+    targets:[{x:0,y:8,needColor:null},{x:9,y:4,needColor:null}],
+    fixed:[{x:0,y:4,type:'splitter',rot:0}],
+    hint:'Splitter fixed hai — do mirrors se dono targets hit karo!'
+  },
+
+  // ── LEVEL 11: TRIPLE CROSS ──
+  // Teen beams teen targets — sab alag angles pe
+  {
+    name:'TRIPLE CROSS', difficulty:'HARD', diffKey:'hard', colorCount:2,
+    source:{x:5,y:0,dir:'S',color:'white'},
+    targets:[
+      {x:0,y:4,needColor:null},
+      {x:9,y:4,needColor:null},
+      {x:5,y:8,needColor:null}
+    ],
+    fixed:[{x:5,y:4,type:'splitter',rot:0}],
+    hint:'Splitter ek se teen banata hai — teeno directions mein targets hain!'
+  },
+
+  // ── LEVEL 12: COLOR MIXER MADNESS ──
+  // Do beams mixer se milenge → ek specific mixed color target
+  {
+    name:'MIXER MADNESS', difficulty:'HARD', diffKey:'hard', colorCount:3,
+    source:{x:0,y:2,dir:'E',color:'white'},
+    targets:[{x:9,y:5,needColor:'purple'}],
+    fixed:[
+      {x:3,y:2,type:'filter_red',rot:0},
+      {x:3,y:7,type:'filter_blue',rot:0},
+      {x:7,y:5,type:'mixer',rot:0}
+    ],
+    hint:'Red + Blue = Purple! Dono beams mixer pe milni chahiye — phir purple target!'
+  },
+
+  // ── LEVEL 13: THE CLOCKWORK ──
+  // Circular beam path — sochna padega
+  {
+    name:'CLOCKWORK', difficulty:'EXPERT', diffKey:'expert', colorCount:2,
+    source:{x:0,y:0,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:0,needColor:null},
+      {x:9,y:8,needColor:null},
+      {x:0,y:8,needColor:null}
+    ],
+    fixed:[
+      {x:9,y:0,type:'mirror',rot:0},{x:9,y:8,type:'mirror',rot:1}
+    ],
+    hint:'Fixed mirrors corners pe hain — beam ko poora rectangle traverse karao!'
+  },
+
+  // ── LEVEL 14: PRISM CHAIN ──
+  // Ek prism ka output doosre prism mein jaata hai
+  {
+    name:'PRISM CHAIN', difficulty:'EXPERT', diffKey:'expert', colorCount:4,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:2,needColor:'red'},
+      {x:9,y:4,needColor:'green'},
+      {x:9,y:6,needColor:'blue'},
+      {x:5,y:0,needColor:'purple'}
+    ],
+    fixed:[
+      {x:3,y:4,type:'prism',rot:0},
+      {x:6,y:4,type:'filter_blue',rot:0}
+    ],
+    hint:'Pehla prism split karega — phir ek beam ko doosre prism ya filter se guzaro!'
+  },
+
+  // ── LEVEL 15: PORTAL NETWORK ──
+  // Do portals beam ko teleport karenge unexpected jagah
+  {
+    name:'PORTAL NETWORK', difficulty:'EXPERT', diffKey:'expert', colorCount:2,
+    source:{x:0,y:0,dir:'S',color:'white'},
+    targets:[
+      {x:9,y:8,needColor:null},
+      {x:4,y:4,needColor:'red'}
+    ],
+    fixed:[
+      {x:0,y:4,type:'portal',rot:0},
+      {x:9,y:4,type:'portal',rot:0},
+      {x:4,y:0,type:'filter_red',rot:0}
+    ],
+    hint:'Portal beam ko side pe jump karayega — sochna padega kahan jayegi beam!'
+  },
+
+  // ── LEVEL 16: THE IMPOSSIBLE SQUARE ──
+  // Beam ko perfect square mein ghoomana
+  {
+    name:'IMPOSSIBLE SQUARE', difficulty:'EXPERT', diffKey:'expert', colorCount:1,
+    source:{x:2,y:0,dir:'S',color:'white'},
+    targets:[
+      {x:2,y:8,needColor:null},
+      {x:7,y:4,needColor:null}
+    ],
+    fixed:[
+      {x:2,y:4,type:'splitter',rot:0},
+      {x:7,y:0,type:'mirror',rot:1}
+    ],
+    hint:'Splitter beam ko do directions mein bhejta hai — dono targets alag sides pe hain!'
+  },
+
+  // ── LEVEL 17: SEVEN COLORS ──
+  // Ek beam se saatoon colors pe targets
+  {
+    name:'SEVEN COLORS', difficulty:'MASTER', diffKey:'master', colorCount:5,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:1,needColor:'red'},
+      {x:9,y:3,needColor:'orange'},
+      {x:9,y:5,needColor:'yellow'},
+      {x:9,y:7,needColor:'green'}
+    ],
+    fixed:[
+      {x:4,y:4,type:'prism',rot:0},
+      {x:4,y:1,type:'filter_red',rot:0},
+      {x:4,y:7,type:'filter_green',rot:0}
+    ],
+    hint:'Prism split karega — phir har beam ko sahi filter se rangna padega!'
+  },
+
+  // ── LEVEL 18: THE LABYRINTH ──
+  // Max fixed objects, complex routing
+  {
+    name:'THE LABYRINTH', difficulty:'MASTER', diffKey:'master', colorCount:4,
+    source:{x:0,y:0,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:8,needColor:'purple'},
+      {x:9,y:0,needColor:'green'}
+    ],
+    fixed:[
+      {x:3,y:0,type:'mirror',rot:1},
+      {x:3,y:5,type:'prism',rot:0},
+      {x:7,y:5,type:'mirror',rot:0},
+      {x:7,y:0,type:'filter_green',rot:0},
+      {x:1,y:5,type:'filter_blue',rot:0},
+      {x:6,y:8,type:'mixer',rot:0}
+    ],
+    hint:'Yeh sabse mushkil hai — pehle fixed objects ka path samjho, phir plan banao!'
+  },
+
+  // ── LEVEL 19: MIRROR MAZE INFERNO ──
+  // Sirf mirrors se ek complex path
+  {
+    name:'MIRROR INFERNO', difficulty:'MASTER', diffKey:'master', colorCount:1,
+    source:{x:0,y:8,dir:'N',color:'white'},
+    targets:[{x:9,y:8,needColor:null},{x:9,y:0,needColor:null},{x:0,y:0,needColor:null}],
+    fixed:[
+      {x:0,y:4,type:'mirror',rot:1},
+      {x:4,y:4,type:'splitter',rot:0},
+      {x:9,y:4,type:'mirror',rot:0}
+    ],
+    hint:'Teeno corners pe targets hain — ek central splitter sab handle kar sakta hai!'
+  },
+
+  // ── LEVEL 20: THE GRAND FINALE ──
+  // Sab kuch use karna padega — ultimate challenge
+  {
+    name:'GRAND FINALE', difficulty:'MASTER', diffKey:'master', colorCount:5,
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:0,needColor:'red'},
+      {x:9,y:4,needColor:'blue'},
+      {x:9,y:8,needColor:'green'},
+      {x:4,y:0,needColor:'purple'},
+      {x:4,y:8,needColor:'yellow'}
+    ],
+    fixed:[
+      {x:4,y:4,type:'prism',rot:0},
+      {x:7,y:4,type:'splitter',rot:0},
+      {x:2,y:4,type:'mirror',rot:1}
+    ],
+    hint:'ULTIMATE CHALLENGE! Prism + Splitter + Mixer + Filters — sab kuch lagega!'
+  },
+];
+
+// ── PROCEDURAL GENERATOR (level 21 ke baad) ──
+const LV_NAMES=['DAWN','SPARK','ARC','PRISM STORM','SCATTER','PHASE','NOVA','FLUX','DEAD END','ECHO',
+  'WARP GATE','CASCADE','FRACTAL','SPECTRUM','ORBIT','ZENITH','VORTEX','NEXUS','PHOTON','LASER',
+  'CRYSTAL WEB','PULSE','VECTOR','MATRIX','CIPHER','QUANTUM LOCK','OPTIC','GRID LOCK','NODE','REFLEX',
+  'TWIN BEAM','TRIPLE ARC','COLOR STORM','DARK MAZE','VOID SPLIT','CHAOS MIRROR','PRISM NET',
+  'ANGLE TRAP','BLIND TURN','FINAL ARC'];
+
+function genLevel(idx){
+  // Pehle 20 levels hand-crafted hain
+  if(idx < HAND_LEVELS.length) {
+    const h = HAND_LEVELS[idx];
+    return {...h};
+  }
+
+  // Baaki procedural — but extra hard
+  const rng=seededRng(idx*9371+6543);
+  const adjIdx = idx - HAND_LEVELS.length;
+
+  // After level 20 — sab HARD ya upar
+  const forcedDiffs = ['hard','expert','master'];
+  const dIdx = Math.min(2, Math.floor(adjIdx/15));
+  const diff = {
+    hard:  {name:'HARD',  key:'hard',  t:2, fn:3, cn:3},
+    expert:{name:'EXPERT',key:'expert',t:3, fn:4, cn:4},
+    master:{name:'MASTER',key:'master',t:4, fn:5, cn:5}
+  }[forcedDiffs[dIdx]];
+
+  const srcOpts=[
+    {x:0,y:Math.floor(rng()*ROWS),dir:'E'},
+    {x:COLS-1,y:Math.floor(rng()*ROWS),dir:'W'},
+    {x:Math.floor(rng()*COLS),y:0,dir:'S'},
+    {x:Math.floor(rng()*COLS),y:ROWS-1,dir:'N'}
+  ];
+  const src=pick(srcOpts,rng);
+  src.color = rng()<0.4 ? pick(ALL_CLR.slice(0,diff.cn),rng) : 'white';
+
+  const targets=[]; const used=new Set([`${src.x},${src.y}`]);
+  for(let i=0;i<diff.t;i++){
+    let tx,ty,tr=0;
+    do{tx=1+Math.floor(rng()*(COLS-2));ty=1+Math.floor(rng()*(ROWS-2));tr++}
+    while(used.has(`${tx},${ty}`)&&tr<30);
+    used.add(`${tx},${ty}`);
+    targets.push({x:tx,y:ty,needColor:rng()<0.6?pick(ALL_CLR.slice(0,diff.cn),rng):null});
+  }
+
+  // More complex fixed objects
+  const fixedTypes=['mirror','mirror','prism','splitter','filter_red','filter_blue','filter_green','mixer','portal'];
+  const fixed=[]; const nf=2+Math.floor(rng()*(diff.fn));
+  for(let i=0;i<nf;i++){
+    let fx,fy,fr=0;
+    do{fx=1+Math.floor(rng()*(COLS-2));fy=1+Math.floor(rng()*(ROWS-2));fr++}
+    while(used.has(`${fx},${fy}`)&&fr<20);
+    used.add(`${fx},${fy}`);
+    fixed.push({x:fx,y:fy,type:pick(fixedTypes,rng),rot:Math.floor(rng()*4)});
+  }
+
+  const hardHints=[
+    'Sochne se pehle plan banao — impulsive mat rakho!',
+    'Fixed objects ko pehle trace karo — woh hint dete hain',
+    'Kabhi kabhi ek beam doosre se pehle solve karni padti hai',
+    'Color targets ke liye pehle filter path plan karo',
+    'Portal pair ka dono ends sochna mat bhulo!',
+    'Mixer pe do beams milni chahiye — timing sochna padega',
+    'Prism ke baad teeno beams ka path alag hoga',
+    'Yeh level sirf 1 solution hai — dhundho!'
+  ];
+
+  const nameIdx = adjIdx % LV_NAMES.length;
+  const nameRepeat = Math.floor(adjIdx / LV_NAMES.length);
+  return{
+    name: LV_NAMES[nameIdx]+(nameRepeat>0?' '+(nameRepeat+1):''),
+    source:src, targets, fixed,
+    hint: pick(hardHints,rng),
+    difficulty:diff.name, diffKey:diff.key, colorCount:diff.cn
+  };
+}
+
+function ensureLvs(n){while(genLevels.length<=n)genLevels.push(genLevel(genLevels.length))}
+
+// ── GAME STATE ──
+let curTool='mirror', curLv=0, moves=0, score=0, solved=false;
+let cells=[], lastKey=null, solvedSet=new Set(), genLevels=[];
+let lvPanelOpen=false, lvRendered=0;
+let coins=50, equippedTheme='cyber', equippedShape='circle';
+let undoStack=[];
+let gameMode='free'; // 'free','story','daily','mp'
+let mp={active:false,turn:1,scores:[0,0],round:0,moves:[0,0]};
+let settings={sfx:true,music:true,sfxVol:60,musicVol:30,vibration:true,showHints:true,particles:true,beamWidth:2};
+let achProgress={};
+
+ensureLvs(59);
+
+// ── STORY CHAPTERS ──
+const STORY_CHAPTERS=[
+  {id:1,title:'THE AWAKENING',story:'Ek photon darkness mein jaagta hai. Pehle 4 levels mein basics seekho — mirrors aur basic routing.',levels:[0,3],icon:'🌅',bg:'rgba(255,200,0,0.05)',solved:false},
+  {id:2,title:'COLOR THEORY',story:'Rang milna seekho. Prisms, filters aur color mixing ka raaz khulega levels 5-8 mein.',levels:[4,7],icon:'🔮',bg:'rgba(204,68,255,0.05)',solved:false},
+  {id:3,title:'THE MAZE',story:'Ab asli challenge shuru hota hai. Multi-target, complex routing — levels 9-12.',levels:[8,11],icon:'🌌',bg:'rgba(0,0,0,0.2)',solved:false},
+  {id:4,title:'EXPERT ZONE',story:'Sirf true puzzlers yahan tak pahunche. Portal networks aur chain reactions — levels 13-16.',levels:[12,15],icon:'🎨',bg:'rgba(255,34,85,0.05)',solved:false},
+  {id:5,title:'MASTER OF LIGHT',story:'Grand Finale tak pohonchna hai? 5 targets, sab tools — yeh hai asli imtihaan. Levels 17-20.',levels:[16,19],icon:'⭐',bg:'rgba(0,240,255,0.05)',solved:false},
+];
+
+// ── ACHIEVEMENTS ──
+const ACHIEVEMENTS=[
+  {id:'first_solve',icon:'🌟',name:'FIRST LIGHT',desc:'Solve your first level',target:1,reward:10,progress:()=>solvedSet.size,unlocked:false},
+  {id:'moves5',icon:'⚡',name:'SPEED DEMON',desc:'Solve in 3 moves or less',target:1,reward:25,special:true,unlocked:false},
+  {id:'solve10',icon:'🔟',name:'DECADE',desc:'Solve 10 levels',target:10,reward:30,progress:()=>solvedSet.size,unlocked:false},
+  {id:'solve50',icon:'🏅',name:'VETERAN',desc:'Solve 50 levels',target:50,reward:100,progress:()=>solvedSet.size,unlocked:false},
+  {id:'colorful',icon:'🌈',name:'RAINBOW CHASER',desc:'Use all 7 colors in one level',target:1,reward:40,special:true,unlocked:false},
+  {id:'coins100',icon:'💰',name:'COIN COLLECTOR',desc:'Collect 100 coins',target:100,reward:20,progress:()=>coins,unlocked:false},
+  {id:'hardmode',icon:'🔥',name:'HARD CORE',desc:'Complete a HARD level',target:1,reward:50,special:true,unlocked:false},
+  {id:'master',icon:'👑',name:'MASTER',desc:'Complete a MASTER level',target:1,reward:200,special:true,unlocked:false},
+  {id:'noundo',icon:'🎯',name:'PERFECTIONIST',desc:'Solve without undo',target:1,reward:30,special:true,unlocked:false},
+  {id:'daily3',icon:'📅',name:'DAILY DEVOTION',desc:'Complete 3 daily challenges',target:3,reward:75,progress:()=>dailyCompleted,unlocked:false},
+  {id:'mp_win',icon:'🏆',name:'CHAMPION',desc:'Win a multiplayer match',target:1,reward:60,special:true,unlocked:false},
+  {id:'story_ch1',icon:'📖',name:'STORYTELLER',desc:'Complete Chapter 1',target:1,reward:50,special:true,unlocked:false},
+];
+
+// ── DAILY CHALLENGES ──
+let dailyCompleted=0;
+const today=new Date().toDateString();
+const DAILY_CHALLENGES=[
+  {id:'dc1',icon:'⚡',name:'SPEED RUN',desc:'Solve 3 levels in under 10 moves total',reward:30,done:false,type:'speed'},
+  {id:'dc2',icon:'🌈',name:'COLOR MASTER',desc:'Use red, green, AND blue filters today',reward:25,done:false,type:'colors'},
+  {id:'dc3',icon:'💎',name:'NO UNDO',desc:'Solve any Hard level without undo',reward:40,done:false,type:'noundo'},
+  {id:'dc4',icon:'🔮',name:'PRISM KING',desc:'Use a prism in 5 different levels',reward:20,done:false,type:'prism'},
+  {id:'dc5',icon:'👑',name:'PERFECT SOLVE',desc:'Solve a level in exactly 1 move',reward:50,done:false,type:'perfect'},
+];
+
+// ── LEADERBOARD DATA ──
+const LB_DATA=[
+  {name:'LightMaster99',score:48200,level:142,avatar:'👑'},
+  {name:'PhotonKing',score:39100,level:118,avatar:'🏆'},
+  {name:'PrismQueen',score:31500,level:98,avatar:'💎'},
+  {name:'YOU',score:0,level:1,avatar:'🔵',isYou:true},
+  {name:'CrystalHunter',score:18900,level:67,avatar:'⭐'},
+  {name:'BeamRider',score:14200,level:54,avatar:'🌟'},
+  {name:'NeonWave',score:9800,level:41,avatar:'🌈'},
+  {name:'QuantumLeap',score:6500,level:28,avatar:'⚡'},
+  {name:'StarCraft22',score:4200,level:19,avatar:'🎯'},
+  {name:'LaserFocus',score:2100,level:12,avatar:'🎪'},
+];
+
+// ── THEMES ──
+const THEMES=[
+  {id:'cyber', name:'CYBER',   price:0,   owned:true, icon:'🌐', bg:'#010306',grid:'rgba(0,240,255,0.06)',border:'rgba(0,240,255,0.18)',accent:'#00f0ff',src:'#ffffff',glow:20},
+  {id:'lava',  name:'LAVA',    price:80,  owned:false,icon:'🌋', bg:'#0d0200',grid:'rgba(255,80,0,0.07)', border:'rgba(255,80,0,0.25)', accent:'#ff5500',src:'#ff8800',glow:25},
+  {id:'forest',name:'FOREST',  price:80,  owned:false,icon:'🌿', bg:'#010d04',grid:'rgba(0,255,100,0.06)',border:'rgba(0,255,100,0.2)', accent:'#00ff66',src:'#aaff44',glow:20},
+  {id:'void',  name:'VOID',    price:120, owned:false,icon:'🌌', bg:'#000000',grid:'rgba(180,100,255,0.05)',border:'rgba(180,100,255,0.2)',accent:'#aa44ff',src:'#cc88ff',glow:28},
+  {id:'ocean', name:'OCEAN',   price:120, owned:false,icon:'🌊', bg:'#000810',grid:'rgba(0,150,255,0.07)',border:'rgba(0,200,255,0.22)',accent:'#00aaff',src:'#aaddff',glow:24},
+  {id:'sakura',name:'SAKURA',  price:150, owned:false,icon:'🌸', bg:'#0d0008',grid:'rgba(255,100,180,0.07)',border:'rgba(255,150,200,0.2)',accent:'#ff77bb',src:'#ffbbdd',glow:22},
+  {id:'golden',name:'GOLDEN',  price:200, owned:false,icon:'🏆', bg:'#080400',grid:'rgba(255,200,0,0.07)', border:'rgba(255,200,0,0.25)', accent:'#ffcc00',src:'#ffe566',glow:26},
+  {id:'rainbow',name:'RAINBOW',price:300, owned:false,icon:'🌈', bg:'#020005',grid:'rgba(200,100,255,0.06)',border:'rgba(255,255,255,0.15)',accent:'#ff44ff',src:'#ffffff',glow:30,rainbow:true},
+];
+const SHAPES=[
+  {id:'circle', name:'CIRCLE',  price:0,  owned:true, icon:'⭕'},
+  {id:'diamond',name:'DIAMOND', price:60, owned:false,icon:'💎'},
+  {id:'hex',    name:'HEXAGON', price:60, owned:false,icon:'⬡'},
+  {id:'star',   name:'STAR',    price:100,owned:false,icon:'⭐'},
+  {id:'cross',  name:'CROSS',   price:100,owned:false,icon:'✛'},
+  {id:'crystal',name:'CRYSTAL', price:180,owned:false,icon:'💠'},
+];
+
+// ── CANVAS ──
+const canvas=document.getElementById('gc');
+const ctx=canvas.getContext('2d');
+// Track mouse/touch position for hover effect
+function _trackCell(e){
+  const rect=canvas.getBoundingClientRect();
+  const clientX=e.touches?e.touches[0].clientX:e.clientX;
+  const clientY=e.touches?e.touches[0].clientY:e.clientY;
+  const cx=(clientX-rect.left)*(canvas.width/rect.width);
+  const cy=(clientY-rect.top)*(canvas.height/rect.height);
+  const{ox,oy}=getOff();
+  const gx=Math.floor((cx-ox)/CELL);const gy=Math.floor((cy-oy)/CELL);
+  if(gx>=0&&gx<COLS&&gy>=0&&gy<ROWS){window._lastHoverX=gx;window._lastHoverY=gy;}
+  else{window._lastHoverX=undefined;window._lastHoverY=undefined;}
+}
+document.addEventListener('mousemove',_trackCell,{passive:true});
+document.addEventListener('touchmove',_trackCell,{passive:true});
+
+function resize(){
+  const w=canvas.parentElement;
+  canvas.width=w.clientWidth;canvas.height=w.clientHeight;
+  CELL=Math.floor(Math.min(canvas.width/COLS,canvas.height/ROWS)*0.9);
+}
+window.addEventListener('resize',()=>{resize();});
+
+function getOff(){return{ox:Math.floor((canvas.width-COLS*CELL)/2),oy:Math.floor((canvas.height-ROWS*CELL)/2)}}
+
+// ── THEME ──
+function applyTheme(id){
+  const t=THEMES.find(t=>t.id===id)||THEMES[0];
+  document.documentElement.style.setProperty('--t-bg',t.bg);
+  document.documentElement.style.setProperty('--t-grid',t.grid);
+  document.documentElement.style.setProperty('--t-border',t.border);
+  document.documentElement.style.setProperty('--t-accent',t.accent);
+  document.documentElement.style.setProperty('--t-src',t.src);
+  document.documentElement.style.setProperty('--t-glow',t.glow);
+  document.body.style.background=t.bg;
+  equippedTheme=id;
+}
+
+// ── MAIN MENU PARTICLES ──
+function initMenuParticles(){
+  const bg=document.getElementById('mm-bg');if(!bg)return;
+  // Rich multi-type particle system
+  const colors=['#00f0ff','#cc44ff','#ff44aa','#00ff88','#ffcc00','#ff2255','#ff8800','#ffffff'];
+  const sizes=[1,1,1,1.5,1.5,2,2.5,3];
+  for(let i=0;i<65;i++){
+    const p=document.createElement('div');p.className='mm-particle';
+    const s=sizes[Math.floor(Math.random()*sizes.length)];
+    const col=colors[Math.floor(Math.random()*colors.length)];
+    const dur=4+Math.random()*10;
+    const delay=-Math.random()*dur;
+    const dx=(Math.random()-0.5)*200;
+    const left=Math.random()*100;
+    const glow=s>1.5?`0 0 ${s*4}px ${col},0 0 ${s*8}px ${col}`:'none';
+    p.style.cssText=`left:${left}%;width:${s}px;height:${s}px;background:${col};opacity:0;
+      --dx:${dx}px;animation-duration:${dur}s;animation-delay:${delay}s;
+      box-shadow:${glow};`;
+    bg.appendChild(p);
+  }
+  // Add large slow drifting "galaxy" circles
+  for(let i=0;i<5;i++){
+    const r=document.createElement('div');r.className='mm-ring';
+    const sz=80+i*60;const col=i%2===0?'rgba(0,240,255,0.12)':'rgba(204,68,255,0.1)';
+    const dur=5+i*2;const delay=-Math.random()*dur;
+    r.style.cssText=`width:${sz}px;height:${sz}px;left:50%;top:40%;border-color:${col};
+      animation-duration:${dur}s;animation-delay:${delay}s;
+      box-shadow:0 0 ${sz/4}px ${col.replace('0.1','0.06').replace('0.12','0.06')};`;
+    document.getElementById('main-menu').appendChild(r);
+  }
+}
+
+// ── SHOW/HIDE ──
+function showPanel(id){document.getElementById(id).classList.add('show');
+  if(id==='ach-panel')renderAchievements();
+  if(id==='daily-panel')renderDailyChallenges();
+  if(id==='leaderboard-panel')renderLeaderboard();
+  if(id==='story-panel')renderStory();
+  if(id==='settings-panel')renderSettings();
+}
+function hidePanel(id){document.getElementById(id).classList.remove('show')}
+
+function goHome(){
+  document.getElementById('game-header').style.display='none';
+  document.getElementById('game-canvas-wrap').style.display='none';
+  document.getElementById('toolbar').style.display='none';
+  document.getElementById('win-ov').classList.remove('show');
+  document.getElementById('main-menu').classList.remove('hide');
+  document.getElementById('mm-coins').textContent=coins;
+  mp.active=false;document.getElementById('mp-ind').style.display='none';
+}
+
+function startGame(mode){
+  gameMode=mode;
+  document.getElementById('main-menu').classList.add('hide');
+  document.getElementById('game-header').style.display='flex';
+  document.getElementById('game-canvas-wrap').style.display='block';
+  document.getElementById('toolbar').style.display='flex';
+  resize();
+  loadLv(curLv);
+  if(!drawStarted){drawStarted=true;draw();}
+  SND.init();
+}
+
+let drawStarted=false;
+
+// ── TUTORIAL ──
+const TUT_STEPS=[
+  {icon:'💡',title:'WELCOME TO REFRACT',text:'Your goal is to guide a beam of light from the SOURCE to hit all TARGET crystals. Place objects on the grid to redirect the beam!',demo:null},
+  {icon:'◇',title:'MIRROR',text:'Mirrors reflect light at 45°. Tap to place, tap the SAME cell again to rotate. There are 2 rotations: \\ and /.'},
+  {icon:'△',title:'PRISM',text:'A prism splits white light into RED, GREEN, and BLUE beams simultaneously. Place it in the beam\'s path!'},
+  {icon:'▣',title:'COLOR FILTERS',text:'Color filters only let matching colors pass through. Red filter → only red passes. Use these to hit color-specific targets!'},
+  {icon:'⬡',title:'PORTAL',text:'Place TWO portals — the beam teleports from one portal to the other! Great for getting around walls.'},
+  {icon:'◉',title:'MIXER',text:'When two beams meet at a MIXER, their colors combine! Red + Blue = Purple. Try mixing colors for bonus targets.'},
+  {icon:'🎯',title:'READY TO PLAY!',text:'You\'re all set! Remember: tap ↻ ROTATE to spin objects. Use ↩ UNDO if you make a mistake. Good luck! ✦'},
+];
+let tutStep=0;
+
+function showTutorial(){
+  tutStep=0; hidePanel('story-panel'); hidePanel('daily-panel');
+  const panel=document.getElementById('tut-panel');
+  const stepsEl=document.getElementById('tut-steps');
+  const progEl=document.getElementById('tut-prog');
+  stepsEl.innerHTML='';
+  progEl.innerHTML=TUT_STEPS.map((_,i)=>`<div class="tut-dot${i===0?' active':''}" id="td${i}"></div>`).join('');
+  TUT_STEPS.forEach((s,i)=>{
+    const div=document.createElement('div');div.className='tut-step'+(i===0?' active':'');div.id='ts'+i;
+    div.innerHTML=`<div class="tut-icon">${s.icon}</div><div class="tut-title">${s.title}</div><div class="tut-text">${s.text}</div>
+    <div class="tut-btns">
+      ${i>0?`<button class="tut-btn skip-tut" onclick="tutNav(${i-1})">← BACK</button>`:'<div></div>'}
+      ${i<TUT_STEPS.length-1?`<button class="tut-btn" onclick="tutNav(${i+1})">NEXT →</button>`:`<button class="tut-btn" onclick="tutDone()">PLAY! ▶</button>`}
+    </div>`;
+    stepsEl.appendChild(div);
+  });
+  panel.classList.add('show');
+}
+
+function tutNav(step){
+  document.getElementById('ts'+tutStep).classList.remove('active');
+  document.getElementById('td'+tutStep).classList.remove('active');
+  tutStep=step;
+  document.getElementById('ts'+tutStep).classList.add('active');
+  document.getElementById('td'+tutStep).classList.add('active');
+  SND.play('click');
+}
+function tutDone(){hidePanel('tut-panel');startGame('free')}
+
+// ── STORY ──
+function renderStory(){
+  const body=document.getElementById('story-body');body.innerHTML='';
+  STORY_CHAPTERS.forEach((ch,i)=>{
+    const firstLv=ch.levels[0];const lastLv=ch.levels[1];
+    const total=lastLv-firstLv+1;
+    const done=Array.from(solvedSet).filter(l=>l>=firstLv&&l<=lastLv).length;
+    const pct=Math.round(done/total*100);
+    const unlocked=i===0||STORY_CHAPTERS[i-1].solved||done>0;
+    const completed=done>=total;
+    const card=document.createElement('div');
+    card.className='story-chapter'+(completed?' completed':unlocked?' unlocked':' locked');
+    card.innerHTML=`<div class="sc-header"><div class="sc-num">${ch.id}</div><div><div class="sc-title">${ch.icon} ${ch.title}</div></div></div>
+    <div class="sc-story">${ch.story}</div>
+    <div class="sc-meta"><span class="sc-tag" style="color:var(--cyan)">Levels ${firstLv+1}–${lastLv+1}</span><span>${done}/${total} solved</span>${completed?'<span class="sc-tag" style="color:var(--green)">✓ COMPLETE</span>':''}</div>
+    <div class="sc-progress"><div class="sc-bar" style="width:${pct}%"></div></div>`;
+    if(unlocked)card.onclick=()=>{hidePanel('story-panel');startGame('story');loadLv(firstLv)};
+    body.appendChild(card);
+  });
+}
+
+// ── ACHIEVEMENTS ──
+function renderAchievements(){
+  const grid=document.getElementById('ach-grid');grid.innerHTML='';
+  ACHIEVEMENTS.forEach(a=>{
+    const prog=a.progress?a.progress():0;
+    const pct=Math.min(100,Math.round(prog/a.target*100));
+    const card=document.createElement('div');card.className='ach-card'+(a.unlocked?' unlocked':'');
+    card.innerHTML=`${a.unlocked?'<div class="ach-badge eq-b">✦ GOT IT</div>':''}
+    <div class="ach-icon">${a.icon}</div>
+    <div class="ach-name">${a.name}</div>
+    <div class="ach-desc">${a.desc}</div>
+    ${!a.special?`<div class="ach-prog"><div class="ach-bar" style="width:${pct}%"></div></div><div style="font-size:0.42rem;color:#1a3a5a">${prog}/${a.target}</div>`:''}
+    <div class="ach-reward">🪙 ${a.reward}</div>`;
+    grid.appendChild(card);
+  });
+}
+
+function checkAchievements(){
+  ACHIEVEMENTS.forEach(a=>{
+    if(a.unlocked)return;
+    const prog=a.progress?a.progress():0;
+    if(!a.special&&prog>=a.target){
+      a.unlocked=true;coins+=a.reward;updateHUD();
+      showAchPopup(a.icon,a.name,'+'+a.reward+' coins');
+    }
+  });
+}
+
+function unlockSpecialAch(id){
+  const a=ACHIEVEMENTS.find(a=>a.id===id);
+  if(a&&!a.unlocked){a.unlocked=true;coins+=a.reward;updateHUD();showAchPopup(a.icon,a.name,'+'+a.reward+' coins')}
+}
+
+let achTimer=null;
+function showAchPopup(icon,name,sub){
+  const p=document.getElementById('ach-popup');
+  document.getElementById('ap-icon').textContent=icon;
+  document.getElementById('ap-name').textContent=name;
+  document.getElementById('ap-sub').textContent=sub;
+  p.classList.add('show');clearTimeout(achTimer);
+  achTimer=setTimeout(()=>p.classList.remove('show'),3000);
+}
+
+// ── DAILY CHALLENGES ──
+function renderDailyChallenges(){
+  const body=document.getElementById('daily-body');body.innerHTML='';
+  // Timer
+  const now=new Date();const midnight=new Date(now);midnight.setHours(24,0,0,0);
+  const diff=Math.floor((midnight-now)/1000);
+  const h=Math.floor(diff/3600),m=Math.floor((diff%3600)/60),s=diff%60;
+  const hdr=document.createElement('div');hdr.className='daily-header';
+  hdr.innerHTML=`<div class="daily-timer">${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}</div><div class="daily-sub">RESETS AT MIDNIGHT</div>`;
+  body.appendChild(hdr);
+  DAILY_CHALLENGES.forEach(ch=>{
+    const card=document.createElement('div');card.className='challenge-card'+(ch.done?' done':'');
+    card.innerHTML=`<div class="cc-icon">${ch.icon}</div><div class="cc-info"><div class="cc-name">${ch.name}</div><div class="cc-desc">${ch.desc}</div><div class="cc-reward">🪙 ${ch.reward} coins reward</div></div><div class="cc-badge">${ch.done?'✅':'○'}</div>`;
+    if(!ch.done)card.onclick=()=>{ch.done=true;dailyCompleted++;coins+=ch.reward;updateHUD();spawnCoin();showToast(ch.name+' DONE! +'+ch.reward+' 🪙','#00ff88');renderDailyChallenges();checkAchievements()};
+    body.appendChild(card);
+  });
+  // Add Watch Ad for bonus
+  const adCard=document.createElement('div');adCard.className='challenge-card';
+  adCard.innerHTML=`<div class="cc-icon">📺</div><div class="cc-info"><div class="cc-name">WATCH AD</div><div class="cc-desc">Watch a short ad for bonus coins</div><div class="cc-reward">🪙 15 coins</div></div><div class="cc-badge">→</div>`;
+  adCard.onclick=()=>{coins+=15;updateHUD();spawnCoin();showToast('+15 COINS FROM AD 🪙','#ffcc00')};
+  body.appendChild(adCard);
+}
+
+// ── LEADERBOARD ──
+function renderLeaderboard(){
+  const body=document.getElementById('lb-body');body.innerHTML='';
+  // Tabs
+  const tabs=document.createElement('div');tabs.className='lb-tabs';
+  ['GLOBAL','WEEKLY','FRIENDS'].forEach((t,i)=>{
+    const btn=document.createElement('button');btn.className='lb-tab'+(i===0?' active':'');
+    btn.textContent=t;btn.onclick=()=>{document.querySelectorAll('.lb-tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active')};
+    tabs.appendChild(btn);
+  });
+  body.appendChild(tabs);
+  // Update your score
+  const myRow=LB_DATA.find(r=>r.isYou);
+  if(myRow){myRow.score=score;myRow.level=curLv+1}
+  const sorted=[...LB_DATA].sort((a,b)=>b.score-a.score);
+  sorted.forEach((row,i)=>{
+    const div=document.createElement('div');
+    div.className='lb-row'+(row.isYou?' you':'')+(i===0?' top1':'');
+    const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':String(i+1);
+    div.innerHTML=`<div class="lb-rank">${medal}</div><div class="lb-avatar" style="background:rgba(255,255,255,0.04)">${row.avatar}</div><div class="lb-info"><div class="lb-name">${row.isYou?'YOU ←':row.name}</div><div class="lb-meta">Level ${row.level}</div></div><div class="lb-score">${row.score.toLocaleString()}</div>`;
+    body.appendChild(div);
+  });
+}
+
+// ── MULTIPLAYER ──
+function startMultiplayer(){
+  document.getElementById('main-menu').classList.add('hide');
+  showPanel('mp-panel');
+}
+function startMpGame(){
+  mp={active:true,turn:1,scores:[0,0],round:1,moves:[0,0],maxRounds:5};
+  hidePanel('mp-panel');
+  document.getElementById('game-header').style.display='flex';
+  document.getElementById('game-canvas-wrap').style.display='block';
+  document.getElementById('toolbar').style.display='flex';
+  document.getElementById('mp-ind').style.display='block';
+  updateMpUI();resize();loadLv(curLv);
+  if(!drawStarted){drawStarted=true;draw();}
+}
+function updateMpUI(){
+  if(!mp.active)return;
+  const ind=document.getElementById('mp-ind');
+  ind.textContent=`PLAYER ${mp.turn} TURN · ROUND ${mp.round}/${mp.maxRounds}`;
+  ind.style.color=mp.turn===1?'var(--cyan)':'var(--purple)';
+  ind.style.borderColor=mp.turn===1?'rgba(0,240,255,0.3)':'rgba(204,68,255,0.3)';
+  document.getElementById('mp-s1').textContent=mp.scores[0];
+  document.getElementById('mp-s2').textContent=mp.scores[1];
+}
+function mpLevelDone(){
+  if(!mp.active)return;
+  mp.moves[mp.turn-1]=moves;
+  if(mp.turn===1){
+    mp.turn=2;updateMpUI();resetLv();
+    showToast('PLAYER 2\'S TURN!','#cc44ff');
+  } else {
+    // Compare moves
+    const winner=mp.moves[0]<=mp.moves[1]?0:1;
+    mp.scores[winner]+=10;
+    mp.round++;mp.turn=1;
+    if(mp.round>mp.maxRounds){
+      const champ=mp.scores[0]>=mp.scores[1]?1:2;
+      showToast('PLAYER '+champ+' WINS THE MATCH! 👑','#ffcc00');
+      unlockSpecialAch('mp_win');
+      setTimeout(()=>{showPanel('mp-panel');updateMpUI();},1500);
+    } else {
+      loadLv(curLv+1);updateMpUI();
+      showToast('PLAYER '+(winner+1)+' WINS ROUND! Next level...','#ffcc00');
+    }
+  }
+}
+
+// ── SETTINGS ──
+function renderSettings(){
+  const body=document.getElementById('settings-body');body.innerHTML='';
+  const sections=[
+    {title:'AUDIO',rows:[
+      {label:'Sound Effects',sub:'Placement, rotation sounds',key:'sfx',type:'toggle'},
+      {label:'Background Music',sub:'Ambient game music',key:'music',type:'toggle'},
+      {label:'SFX Volume',key:'sfxVol',type:'slider'},
+      {label:'Music Volume',key:'musicVol',type:'slider'},
+    ]},
+    {title:'GAMEPLAY',rows:[
+      {label:'Vibration',sub:'Haptic feedback on placement',key:'vibration',type:'toggle'},
+      {label:'Show Hints',sub:'Hint toasts on new levels',key:'showHints',type:'toggle'},
+      {label:'Particle Effects',sub:'Background particles',key:'particles',type:'toggle'},
+    ]},
+    {title:'VISUALS',rows:[
+      {label:'Theme',sub:'Change game color theme',type:'themes'},
+    ]},
+    {title:'ACCOUNT',rows:[
+      {label:'Reset Progress',sub:'Clear all saved data',type:'reset'},
+    ]}
+  ];
+  sections.forEach(sec=>{
+    const sd=document.createElement('div');sd.className='settings-section';
+    sd.innerHTML=`<div class="settings-title">${sec.title}</div>`;
+    sec.rows.forEach(row=>{
+      const rd=document.createElement('div');rd.className='setting-row';
+      if(row.type==='toggle'){
+        rd.innerHTML=`<div><div class="setting-label">${row.label}</div>${row.sub?`<div class="setting-sub">${row.sub}</div>`:''}</div>
+        <div class="toggle${settings[row.key]?' on':''}" id="tog-${row.key}" onclick="toggleSetting('${row.key}')"></div>`;
+      } else if(row.type==='slider'){
+        rd.innerHTML=`<div class="setting-label">${row.label}</div>
+        <div class="slider-wrap"><input type="range" class="range-input" min="0" max="100" value="${settings[row.key]}" oninput="setSetting('${row.key}',this.value)"><span class="range-val" id="sv-${row.key}">${settings[row.key]}%</span></div>`;
+      } else if(row.type==='themes'){
+        const swatches=THEMES.map(t=>`<div class="theme-swatch${equippedTheme===t.id?' active':''}" style="background:${t.bg};border-color:${equippedTheme===t.id?'white':'transparent'}" title="${t.name}" onclick="buyOrEquipTheme('${t.id}')">${t.icon}</div>`).join('');
+        rd.innerHTML=`<div><div class="setting-label">${row.label}</div><div class="setting-sub">${row.sub}</div><div class="theme-strip">${swatches}</div></div>`;
+      } else if(row.type==='reset'){
+        rd.innerHTML=`<div><div class="setting-label">${row.label}</div><div class="setting-sub">${row.sub}</div></div>
+        <button style="padding:5px 12px;background:transparent;border:1px solid var(--red);border-radius:6px;color:var(--red);font-family:Share Tech Mono,monospace;font-size:0.5rem;cursor:pointer" onclick="resetAll()">RESET</button>`;
+      }
+      sd.appendChild(rd);
+    });
+    body.appendChild(sd);
+  });
+}
+
+function buyOrEquipTheme(id){
+  const t=THEMES.find(t=>t.id===id);if(!t)return;
+  if(!t.owned){if(coins<t.price){showToast('Need '+t.price+' 🪙','#ff2255');return}coins-=t.price;t.owned=true;updateHUD()}
+  applyTheme(id);renderSettings();showToast(t.name+' THEME EQUIPPED','#ffcc00');
+}
+
+function toggleSetting(key){settings[key]=!settings[key];const el=document.getElementById('tog-'+key);if(el)el.classList.toggle('on',settings[key]);SND.sfxOn=settings.sfx;SND.musicOn=settings.music}
+function setSetting(key,val){settings[key]=parseInt(val);const el=document.getElementById('sv-'+key);if(el)el.textContent=val+'%';SND.sfxVol=settings.sfxVol/100;SND.musicVol=settings.musicVol/100}
+function resetAll(){if(confirm('Reset all progress?')){solvedSet=new Set();coins=50;score=0;curLv=0;updateHUD();showToast('PROGRESS RESET','#ff2255')}}
+
+// ── STORE ──
+let storeTab='themes';
+const STORE_TABS=['THEMES','SHAPES','POWERUPS'];
+function openStore(){
+  document.getElementById('store-panel').classList.add('show');
+  document.getElementById('store-coins').textContent=coins;
+  renderStoreTabs();renderStoreGrid(storeTab);
+}
+function renderStoreTabs(){
+  const el=document.getElementById('store-tabs');el.innerHTML='';
+  STORE_TABS.forEach(t=>{
+    const btn=document.createElement('button');btn.className='s-tab'+(storeTab===t.toLowerCase()?' active':'');
+    btn.textContent=t;btn.onclick=()=>{storeTab=t.toLowerCase();renderStoreTabs();renderStoreGrid(storeTab)};
+    el.appendChild(btn);
+  });
+}
+function renderStoreGrid(tab){
+  const grid=document.getElementById('store-grid');grid.innerHTML='';
+  const items=tab==='themes'?THEMES:tab==='shapes'?SHAPES:
+    [{id:'hint',name:'HINT',price:20,icon:'💡',desc:'Show solution path',owned:0},
+     {id:'x2coins',name:'2X COINS',price:50,icon:'✕2',desc:'Double coins 5 levels',owned:0},
+     {id:'skip',name:'FREE SKIP',price:25,icon:'⏭',desc:'Skip level no penalty',owned:0},
+     {id:'rainbow',name:'RAINBOW BEAM',price:80,icon:'🌈',desc:'Animated rainbow beam',owned:0}];
+  items.forEach(item=>{
+    const isOwned=item.owned===true||item.owned>0;
+    const isEq=(tab==='themes'&&equippedTheme===item.id)||(tab==='shapes'&&equippedShape===item.id);
+    const card=document.createElement('div');card.className='sc'+(isOwned?' owned':'')+(isEq?' equipped':'');
+    let prevHTML=`<div class="sc-prev" style="background:rgba(255,255,255,0.03)">${item.icon||item.preview||'?'}</div>`;
+    if(tab==='themes'){prevHTML=`<div class="sc-prev" style="background:${item.bg};border:1px solid ${item.border}"><div style="width:40px;height:3px;background:${item.accent};border-radius:2px;box-shadow:0 0 5px ${item.accent}"></div><div style="font-size:1.4rem;margin-top:3px">${item.icon}</div></div>`}
+    let badgeHTML=isEq?'<div class="sc-badge eq-b">ON</div>':isOwned?'<div class="sc-badge own-b">✓</div>':'';
+    let btnHTML=isEq?'<button class="sc-btn" style="border-color:rgba(0,255,136,0.35);color:var(--green)">EQUIPPED ✓</button>':
+      isOwned?`<button class="sc-btn eq-btn" onclick="equipStoreItem('${tab}','${item.id}')">EQUIP</button>`:
+      `<button class="sc-btn${coins<(item.price||0)?' disabled':''}" onclick="buyStoreItem('${tab}','${item.id}')">${item.price===0?'FREE':item.price+' 🪙'}</button>`;
+    card.innerHTML=`${badgeHTML}${prevHTML}<div class="sc-name">${item.name}</div><div class="sc-desc">${item.desc}</div>${!isOwned&&item.price>0?`<div class="sc-price">🪙 ${item.price}</div>`:''} ${btnHTML}`;
+    grid.appendChild(card);
+  });
+}
+function buyStoreItem(tab,id){
+  const items=tab==='themes'?THEMES:SHAPES;
+  const item=items.find(i=>i.id===id);if(!item)return;
+  if(item.price>0&&coins<item.price){showToast('Need '+item.price+' coins!','#ff2255');SND.play('error');return}
+  if(item.price>0)coins-=item.price;
+  item.owned=true;updateHUD();document.getElementById('store-coins').textContent=coins;
+  SND.play('unlock');showToast(item.name+' UNLOCKED! ✦','#00ff88');
+  equipStoreItem(tab,id);
+}
+function equipStoreItem(tab,id){
+  if(tab==='themes'){applyTheme(id)}else if(tab==='shapes'){equippedShape=id}
+  renderStoreGrid(tab);showToast('EQUIPPED!','#ffcc00');
+}
+
+// ── GRID ──
+function initGrid(){cells=Array.from({length:ROWS},()=>Array(COLS).fill(null));undoStack=[]}
+function loadLv(idx){
+  ensureLvs(idx+2);curLv=idx;solved=false;moves=0;lastKey=null;
+  document.getElementById('win-ov').classList.remove('show');
+  initGrid();
+  for(const f of genLevels[idx].fixed)cells[f.y][f.x]={type:f.type,rot:f.rot,fixed:true};
+  if(lvPanelOpen)toggleLvPanel();
+  updateHUD();renderLvList();
+  if(settings.showHints)showToast(genLevels[idx].hint,'#1a3a5a');
+}
+function resetLv(){loadLv(curLv);SND.play('click')}
+// nextLv is defined below in challenge engine (supports both normal + challenge mode)
+function updateHUD(){
+  const l=genLevels[curLv];
+  document.getElementById('hud-lv').textContent=curLv+1;
+  document.getElementById('hud-sc').textContent=score;
+  document.getElementById('hud-co').textContent=coins;
+  const b=document.getElementById('diff-badge');b.textContent=l.difficulty;b.className='diff-badge d-'+l.diffKey;
+  document.getElementById('mm-coins').textContent=coins;
+}
+
+// ── UNDO ──
+function undoLast(){
+  if(!undoStack.length)return;
+  const last=undoStack.pop();
+  cells[last.y][last.x]=last.cell;
+  if(!cells[last.y][last.x])lastKey=null;
+  SND.play('click');showToast('UNDONE','#ffcc00');
+}
+
+// ── LIGHT ENGINE ──
+const DIRS={E:{dx:1,dy:0},W:{dx:-1,dy:0},N:{dx:0,dy:-1},S:{dx:0,dy:1}};
+function reflM(d,r){return(r%2===0)?{E:'N',N:'E',W:'S',S:'W'}[d]:{E:'S',S:'E',W:'N',N:'W'}[d]}
+let mxIn={};
+
+function traceBeam(sx,sy,sd,sc,dep=0,vis=new Set()){
+  if(dep>10)return[];
+  const segs=[];let x=sx,y=sy,dir=sd,col=sc;
+  for(let s=0;s<300;s++){
+    const k=`${x},${y},${dir},${col}`;if(vis.has(k))break;vis.add(k);
+    const nx=x+DIRS[dir].dx,ny=y+DIRS[dir].dy;
+    segs.push({x1:x,y1:y,x2:nx,y2:ny,color:col});
+    if(nx<0||nx>=COLS||ny<0||ny>=ROWS)break;
+    const cell=cells[ny][nx];if(!cell){x=nx;y=ny;continue}
+    switch(cell.type){
+      case 'mirror':dir=reflM(dir,cell.rot);x=nx;y=ny;break;
+      case 'prism':{const sp=prismSplit(col);const ds=[reflM(dir,0),dir,reflM(dir,1)];for(let i=0;i<Math.min(sp.length,3);i++)segs.push(...traceBeam(nx,ny,ds[i],sp[i],dep+1,new Set(vis)));return segs}
+      case 'splitter':{const l={E:'N',N:'W',W:'S',S:'E'}[dir],r={E:'S',S:'W',W:'N',N:'E'}[dir];segs.push(...traceBeam(nx,ny,l,col,dep+1,new Set(vis)));segs.push(...traceBeam(nx,ny,r,col,dep+1,new Set(vis)));return segs}
+      case 'mixer':{const mk=`${nx},${ny}`;if(!mxIn[mk])mxIn[mk]=[];if(!mxIn[mk].includes(col))mxIn[mk].push(col);col=mxIn[mk].reduce((a,b)=>mixC(a,b));x=nx;y=ny;break}
+      case 'filter_red':{const r=filterPass(col,'red');if(!r)return segs;col=r;x=nx;y=ny;break}
+      case 'filter_orange':{const r=filterPass(col,'orange');if(!r)return segs;col=r;x=nx;y=ny;break}
+      case 'filter_yellow':{const r=filterPass(col,'yellow');if(!r)return segs;col=r;x=nx;y=ny;break}
+      case 'filter_green':{const r=filterPass(col,'green');if(!r)return segs;col=r;x=nx;y=ny;break}
+      case 'filter_blue':{const r=filterPass(col,'blue');if(!r)return segs;col=r;x=nx;y=ny;break}
+      case 'filter_purple':{const r=filterPass(col,'purple');if(!r)return segs;col=r;x=nx;y=ny;break}
+      case 'filter_pink':{const r=filterPass(col,'pink');if(!r)return segs;col=r;x=nx;y=ny;break}
+      case 'portal':{let f=null;outer:for(let py=0;py<ROWS;py++)for(let px=0;px<COLS;px++)if(cells[py][px]?.type==='portal'&&!(px===nx&&py===ny)){f={px,py};break outer}if(f){x=f.px;y=f.py}else{x=nx;y=ny}break}
+      default:x=nx;y=ny;
+    }
+  }
+  return segs;
+}
+function checkWin(hits){for(const t of genLevels[curLv].targets){const h=hits.find(h=>h.x===t.x&&h.y===t.y);if(!h)return false;if(t.needColor&&h.color!==t.needColor)return false}return true}
+
+// ── DRAW ──
+function getTheme(){return THEMES.find(t=>t.id===equippedTheme)||THEMES[0]}
+function getShape(){return SHAPES.find(s=>s.id===equippedShape)||SHAPES[0]}
+
+function draw(){
+  AF++;mxIn={};
+  const{ox,oy}=getOff(); const lvl=genLevels[curLv]; const th=getTheme(); const sh=getShape();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle=th.bg;ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // Rainbow theme shifting bg
+  if(th.rainbow){const rg=ctx.createLinearGradient(0,0,canvas.width,canvas.height);const h=(AF*0.4)%360;rg.addColorStop(0,`hsla(${h},80%,4%,1)`);rg.addColorStop(1,`hsla(${(h+180)%360},80%,4%,1)`);ctx.fillStyle=rg;ctx.fillRect(0,0,canvas.width,canvas.height)}
+
+  // Deep nebula ambient glow (subtle)
+  const neb1=ctx.createRadialGradient(ox,oy,0,ox,oy,COLS*CELL*0.7);
+  neb1.addColorStop(0,'rgba(0,240,255,0.025)');neb1.addColorStop(1,'transparent');
+  ctx.fillStyle=neb1;ctx.fillRect(0,0,canvas.width,canvas.height);
+  const neb2=ctx.createRadialGradient(ox+COLS*CELL,oy+ROWS*CELL,0,ox+COLS*CELL,oy+ROWS*CELL,COLS*CELL*0.7);
+  neb2.addColorStop(0,'rgba(204,68,255,0.02)');neb2.addColorStop(1,'transparent');
+  ctx.fillStyle=neb2;ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // Vignette — stronger, cinematic
+  const vig=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.height*0.15,canvas.width/2,canvas.height/2,canvas.height*0.9);
+  vig.addColorStop(0,'transparent');vig.addColorStop(0.7,'rgba(0,0,0,0.3)');vig.addColorStop(1,'rgba(0,0,0,0.85)');
+  ctx.fillStyle=vig;ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // Grid — premium holographic grid
+  // Faint grid lines
+  ctx.strokeStyle=th.grid;ctx.lineWidth=0.5;
+  for(let x=0;x<=COLS;x++){ctx.beginPath();ctx.moveTo(ox+x*CELL,oy);ctx.lineTo(ox+x*CELL,oy+ROWS*CELL);ctx.stroke()}
+  for(let y=0;y<=ROWS;y++){ctx.beginPath();ctx.moveTo(ox,oy+y*CELL);ctx.lineTo(ox+COLS*CELL,oy+y*CELL);ctx.stroke()}
+  // Animated intersection dots — pulsing in waves
+  for(let x=0;x<=COLS;x++)for(let y=0;y<=ROWS;y++){
+    const wave=0.4+0.6*Math.abs(Math.sin((AF*0.008)+(x+y)*0.3));
+    const r=1.2+wave*0.4;
+    ctx.beginPath();ctx.arc(ox+x*CELL,oy+y*CELL,r,0,Math.PI*2);
+    ctx.fillStyle=th.accent+Math.floor(wave*30+10).toString(16).padStart(2,'0');
+    ctx.fill();
+  }
+  // Cell hover highlight effect (last touched cell)
+  if(window._lastHoverX!==undefined&&window._lastHoverY!==undefined){
+    const hcx=ox+window._lastHoverX*CELL, hcy=window._lastHoverY*CELL+oy;
+    const hAlpha=0.4+0.3*Math.sin(AF*0.08);
+    ctx.strokeStyle=th.accent+Math.floor(hAlpha*80).toString(16).padStart(2,'0');
+    ctx.lineWidth=1.5;ctx.strokeRect(hcx+2,hcy+2,CELL-4,CELL-4);
+    const hg=ctx.createRadialGradient(hcx+CELL/2,hcy+CELL/2,0,hcx+CELL/2,hcy+CELL/2,CELL*0.5);
+    hg.addColorStop(0,th.accent+'12');hg.addColorStop(1,'transparent');
+    ctx.fillStyle=hg;ctx.fillRect(hcx,hcy,CELL,CELL);
+  }
+
+  // Border — glowing multi-layer
+  ctx.save();
+  ctx.shadowColor=th.accent;ctx.shadowBlur=8;
+  ctx.strokeStyle=th.border;ctx.lineWidth=1;ctx.strokeRect(ox,oy,COLS*CELL,ROWS*CELL);
+  ctx.shadowBlur=0;
+  ctx.strokeStyle=th.accent+'18';ctx.lineWidth=3;ctx.strokeRect(ox-1,oy-1,COLS*CELL+2,ROWS*CELL+2);
+  ctx.restore();
+
+  // Corner decorations — premium HUD corners
+  [[ox,oy],[ox+COLS*CELL,oy],[ox,oy+ROWS*CELL],[ox+COLS*CELL,oy+ROWS*CELL]].forEach(([cx,cy],i)=>{
+    const sx=i%2===0?1:-1,sy=i<2?1:-1;
+    ctx.save();
+    // Outer soft glow corner bracket
+    ctx.strokeStyle=th.accent+'20';ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(cx-28*sx,cy);ctx.lineTo(cx,cy);ctx.lineTo(cx,cy+28*sy);ctx.stroke();
+    // Mid bracket
+    ctx.strokeStyle=th.accent+'45';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(cx-18*sx,cy);ctx.lineTo(cx,cy);ctx.lineTo(cx,cy+18*sy);ctx.stroke();
+    // Sharp inner bracket
+    ctx.strokeStyle=th.accent;ctx.lineWidth=2.2;ctx.shadowColor=th.accent;ctx.shadowBlur=10;
+    ctx.beginPath();ctx.moveTo(cx-10*sx,cy);ctx.lineTo(cx,cy);ctx.lineTo(cx,cy+10*sy);ctx.stroke();
+    ctx.shadowBlur=0;
+    // Corner glow dot
+    const cpa=0.8+0.2*Math.sin(AF*0.06+i);
+    const cdg=ctx.createRadialGradient(cx,cy,0,cx,cy,6*cpa);
+    cdg.addColorStop(0,'rgba(255,255,255,0.9)');cdg.addColorStop(0.4,th.accent+'cc');cdg.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.arc(cx,cy,5*cpa,0,Math.PI*2);ctx.fillStyle=cdg;ctx.fill();
+    ctx.restore();
+  });
+
+  // ── Beams traced first so targets know hit state ──
+  // Trace beams
+  const src=lvl.source;
+  const segs=traceBeam(src.x,src.y,src.dir,src.color||'white');
+  const hits=[];
+  for(const s of segs)for(const t of lvl.targets)if((s.x2===t.x&&s.y2===t.y)||(s.x1===t.x&&s.y1===t.y))hits.push({x:t.x,y:t.y,color:s.color});
+
+
+    // Targets — premium crystal effect with glow rings
+  for(const t of lvl.targets){
+    const cx=ox+t.x*CELL+CELL/2,cy=oy+t.y*CELL+CELL/2;
+    const p=0.82+0.18*Math.sin(AF*0.055+t.x+t.y);
+    const col=t.needColor?gHex(t.needColor):th.accent;
+    const isHit=hits.find(h=>h.x===t.x&&h.y===t.y&&(!t.needColor||h.color===t.needColor));
+
+    ctx.save();
+    // Outer ambient glow
+    const tg=ctx.createRadialGradient(cx,cy,0,cx,cy,CELL*0.5);
+    tg.addColorStop(0,col+(isHit?'30':'10'));tg.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.arc(cx,cy,CELL*0.5,0,Math.PI*2);ctx.fillStyle=tg;ctx.fill();
+
+    // Rotating outer ring (slow when unlit, fast when hit)
+    ctx.save();ctx.translate(cx,cy);
+    ctx.rotate(AF*(isHit?0.05:0.018));
+    ctx.strokeStyle=col+(isHit?'70':'28');ctx.lineWidth=1;
+    ctx.setLineDash([3,5]);ctx.beginPath();ctx.arc(0,0,CELL*0.36*p,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+
+    // Main shape — outline
+    ctx.shadowColor=col;ctx.shadowBlur=isHit?18:8;
+    drawNodeShape(cx,cy,CELL*0.32*p,col,sh.id,true);
+    // Inner fill
+    ctx.shadowBlur=0;
+    drawNodeShape(cx,cy,CELL*0.16,col,sh.id,false);
+
+    // Hit flash + energy burst
+    if(isHit){
+      const hitP=0.7+0.3*Math.sin(AF*0.12);
+      const fg=ctx.createRadialGradient(cx,cy,0,cx,cy,CELL*0.26*hitP);
+      fg.addColorStop(0,'rgba(255,255,255,0.8)');fg.addColorStop(0.3,col+'cc');fg.addColorStop(0.7,col+'55');fg.addColorStop(1,'transparent');
+      ctx.beginPath();ctx.arc(cx,cy,CELL*0.26*hitP,0,Math.PI*2);ctx.fillStyle=fg;ctx.fill();
+      // Energy cross sparkle
+      ctx.save();ctx.rotate(AF*0.04);
+      ctx.strokeStyle=col+'cc';ctx.lineWidth=1.2;ctx.lineCap='round';ctx.shadowColor=col;ctx.shadowBlur=8;
+      const cs=CELL*0.28*hitP;
+      ctx.beginPath();ctx.moveTo(-cs,0);ctx.lineTo(cs,0);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,-cs);ctx.lineTo(0,cs);ctx.stroke();
+      // Diagonal sparks
+      ctx.strokeStyle=col+'77';ctx.lineWidth=0.8;const cs2=cs*0.7;
+      ctx.beginPath();ctx.moveTo(-cs2,-cs2);ctx.lineTo(cs2,cs2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(cs2,-cs2);ctx.lineTo(-cs2,cs2);ctx.stroke();
+      ctx.restore();
+    }
+
+    // Color label
+    if(t.needColor){
+      ctx.fillStyle=isHit?'rgba(255,255,255,0.9)':col+'cc';
+      ctx.font=`700 ${Math.floor(CELL*0.09)}px 'Rajdhani',monospace`;
+      ctx.textAlign='center';ctx.textBaseline='alphabetic';
+      ctx.fillText(t.needColor.toUpperCase().slice(0,3),cx,cy+CELL*0.46);
+    }
+    ctx.restore();
+  }
+
+  // Draw beams — premium 5-layer laser with animated particles
+  const gw=parseInt(th.glow)||20;
+  ctx.save();
+  for(const s of segs){
+    const x1=ox+s.x1*CELL+CELL/2,y1=oy+s.y1*CELL+CELL/2;
+    const x2=ox+s.x2*CELL+CELL/2,y2=oy+s.y2*CELL+CELL/2;
+    let hx=gHex(s.color);
+    if(th.rainbow){const rh=(AF*2)%360;hx=`hsl(${rh},100%,60%)`}
+    const len=Math.sqrt((x2-x1)**2+(y2-y1)**2);
+    if(len<1)continue;
+
+    // ── PREMIUM PLASMA BEAM — 7 layers ──
+    const bw=(settings.beamWidth||2);
+
+    // Layer 1: Massive outer aura (plasma corona)
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle=hx+'07';ctx.lineWidth=gw*2.8;ctx.lineCap='round';ctx.stroke();
+    // Layer 2: Wide glow halo
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle=hx+'12';ctx.lineWidth=gw*1.4;ctx.stroke();
+    // Layer 3: Medium bloom
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle=hx+'2e';ctx.lineWidth=gw*0.6;ctx.stroke();
+    // Layer 4: Inner hot core glow
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle=hx+'70';ctx.lineWidth=gw*0.25;ctx.stroke();
+    // Layer 5: Chromatic aberration (offset cyan tint)
+    ctx.beginPath();ctx.moveTo(x1+0.8,y1);ctx.lineTo(x2+0.8,y2);
+    ctx.strokeStyle='rgba(0,240,255,0.12)';ctx.lineWidth=bw+2;ctx.stroke();
+    // Layer 6: Core laser beam
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle=hx+'ee';ctx.lineWidth=bw+0.5;ctx.stroke();
+    // Layer 7: Brilliant white center filament
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.lineWidth=bw*0.35;ctx.stroke();
+
+    // Animated energy particles (2 per beam, staggered)
+    for(let pi=0;pi<2;pi++){
+      const tp=((AF*0.035+pi*0.5)%1);
+      const ppx=x1+(x2-x1)*tp, ppy=y1+(y2-y1)*tp;
+      const ppg=ctx.createRadialGradient(ppx,ppy,0,ppx,ppy,6);
+      ppg.addColorStop(0,'rgba(255,255,255,1)');ppg.addColorStop(0.35,hx+'cc');ppg.addColorStop(1,'transparent');
+      ctx.beginPath();ctx.arc(ppx,ppy,6,0,Math.PI*2);ctx.fillStyle=ppg;ctx.fill();
+    }
+
+    // Start flare
+    const sf=ctx.createRadialGradient(x1,y1,0,x1,y1,7);
+    sf.addColorStop(0,'rgba(255,255,255,0.7)');sf.addColorStop(0.5,hx+'88');sf.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.arc(x1,y1,7,0,Math.PI*2);ctx.fillStyle=sf;ctx.fill();
+
+    // Endpoint impact flare — bigger + cross sparkle
+    const fg=ctx.createRadialGradient(x2,y2,0,x2,y2,10);
+    fg.addColorStop(0,'rgba(255,255,255,0.95)');fg.addColorStop(0.4,hx+'dd');fg.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.arc(x2,y2,10,0,Math.PI*2);ctx.fillStyle=fg;ctx.fill();
+    // Cross sparkle at endpoint
+    ctx.save();ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineWidth=0.8;ctx.lineCap='round';
+    const fs=7;
+    ctx.beginPath();ctx.moveTo(x2-fs,y2);ctx.lineTo(x2+fs,y2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x2,y2-fs);ctx.lineTo(x2,y2+fs);ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Source — ULTRA premium energy reactor core
+  {
+    const cx=ox+src.x*CELL+CELL/2,cy=oy+src.y*CELL+CELL/2;
+    const sc=th.src||'#ffffff';
+    const pulse=0.88+0.12*Math.sin(AF*0.055);
+    const pulse2=0.92+0.08*Math.sin(AF*0.038+1.2);
+
+    ctx.save();
+    // Extended outer plasma aura (5 layers)
+    for(let i=5;i>=1;i--){
+      const pr=CELL*(0.22+i*0.1)*pulse;
+      const alpha=i===5?'07':i===4?'0d':i===3?'14':i===2?'1e':'2a';
+      const g=ctx.createRadialGradient(cx,cy,pr*0.2,cx,cy,pr);
+      g.addColorStop(0,sc+alpha);g.addColorStop(0.7,sc+'05');g.addColorStop(1,'transparent');
+      ctx.beginPath();ctx.arc(cx,cy,pr,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+    }
+    // Counter-rotating outer ring
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(-AF*0.015);
+    ctx.strokeStyle=sc+'25';ctx.lineWidth=1.2;
+    ctx.setLineDash([5,8]);ctx.beginPath();ctx.arc(0,0,CELL*0.42*pulse,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+    // Co-rotating inner dashed ring
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(AF*0.025);
+    ctx.strokeStyle=sc+'40';ctx.lineWidth=1;
+    ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(0,0,CELL*0.3*pulse2,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+    ctx.setLineDash([]);
+    // Solid inner ring with glow
+    ctx.strokeStyle=sc+'65';ctx.lineWidth=1.8;ctx.setLineDash([]);
+    ctx.shadowColor=sc;ctx.shadowBlur=14;
+    ctx.beginPath();ctx.arc(cx,cy,CELL*0.22,0,Math.PI*2);ctx.stroke();
+    ctx.shadowBlur=0;
+    // Core: 3-layer nested radial gradient
+    const cg=ctx.createRadialGradient(cx,cy,0,cx,cy,CELL*0.2);
+    cg.addColorStop(0,'rgba(255,255,255,1)');cg.addColorStop(0.3,'rgba(255,255,255,0.9)');
+    cg.addColorStop(0.6,sc+'dd');cg.addColorStop(1,sc+'55');
+    ctx.beginPath();ctx.arc(cx,cy,CELL*0.2,0,Math.PI*2);
+    ctx.fillStyle=cg;ctx.shadowColor=sc;ctx.shadowBlur=28;ctx.fill();ctx.shadowBlur=0;
+    // Specular highlight on core
+    const sg=ctx.createRadialGradient(cx-CELL*0.06,cy-CELL*0.06,0,cx,cy,CELL*0.2);
+    sg.addColorStop(0,'rgba(255,255,255,0.7)');sg.addColorStop(0.4,'transparent');
+    ctx.beginPath();ctx.arc(cx,cy,CELL*0.2,0,Math.PI*2);ctx.fillStyle=sg;ctx.fill();
+    // Direction arrow — elegant
+    const ad=DIRS[src.dir||'E'];
+    const ax=cx+ad.dx*CELL*0.32,ay=cy+ad.dy*CELL*0.32;
+    ctx.strokeStyle='rgba(0,0,0,0.5)';ctx.lineWidth=1.5;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(ax,ay);ctx.stroke();
+    // SRC label
+    ctx.fillStyle='rgba(0,0,0,0.65)';ctx.font=`700 ${Math.floor(CELL*0.11)}px 'Rajdhani',monospace`;
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('SRC',cx,cy);ctx.textBaseline='alphabetic';
+    ctx.restore();
+  }
+
+  // Objects
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(cells[y][x])drawObj(cells[y][x],ox+x*CELL+CELL/2,oy+y*CELL+CELL/2);
+
+  // Win check
+  if(!solved&&checkWin(hits)){
+    solved=true;solvedSet.add(curLv);
+    SND.play('win');
+    const bonus=Math.max(10,600-moves*15);
+    const mult={EASY:1,MEDIUM:1.5,HARD:2,EXPERT:3,MASTER:5}[genLevels[curLv].difficulty]||1;
+    const pts=Math.floor(bonus*mult);
+    const coinEarned=Math.floor(5+Math.floor((curLv+1)/5));
+    score+=pts;coins+=coinEarned;updateHUD();
+    checkAchievements();
+    if(moves<=3)unlockSpecialAch('moves5');
+    if(genLevels[curLv].difficulty==='HARD'||genLevels[curLv].difficulty==='EXPERT')unlockSpecialAch('hardmode');
+    if(genLevels[curLv].difficulty==='MASTER')unlockSpecialAch('master');
+    const colorsUsed=new Set(segs.map(s=>s.color)).size;
+    if(colorsUsed>=7)unlockSpecialAch('colorful');
+    spawnCoin();
+    if(mp.active){mpLevelDone();return}
+    setTimeout(()=>{
+      document.getElementById('ws-pts').textContent=pts;
+      document.getElementById('ws-mv').textContent=moves;
+      document.getElementById('ws-col').textContent=colorsUsed;
+      document.getElementById('win-sub').textContent='LEVEL '+(curLv+1)+' — '+genLevels[curLv].difficulty;
+      document.getElementById('wc-earned').textContent='+'+coinEarned+' COINS';
+      document.getElementById('win-ov').classList.add('show');
+      if(window.triggerWinParticles)window.triggerWinParticles();
+    },500);
+  }
+  requestAnimationFrame(draw);
+}
+
+function drawNodeShape(cx,cy,r,color,shapeId,outline){
+  ctx.save();
+  ctx.strokeStyle=color;ctx.lineWidth=outline?1.5:2;
+  ctx.fillStyle=outline?'transparent':color+'55';
+  if(outline)ctx.setLineDash([3,3]);
+  ctx.shadowColor=color;ctx.shadowBlur=outline?8:0;
+  ctx.beginPath();
+  switch(shapeId){
+    case 'diamond':{const h=r*1.2;ctx.moveTo(cx,cy-h);ctx.lineTo(cx+r,cy);ctx.lineTo(cx,cy+h);ctx.lineTo(cx-r,cy);ctx.closePath();break}
+    case 'hex':{for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/6;i===0?ctx.moveTo(cx+r*Math.cos(a),cy+r*Math.sin(a)):ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a))}ctx.closePath();break}
+    case 'star':{for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2;const sr=i%2===0?r:r*0.45;i===0?ctx.moveTo(cx+sr*Math.cos(a),cy+sr*Math.sin(a)):ctx.lineTo(cx+sr*Math.cos(a),cy+sr*Math.sin(a))}ctx.closePath();break}
+    case 'cross':{const t=r*0.38;ctx.rect(cx-t,cy-r,t*2,r*2);ctx.rect(cx-r,cy-t,r*2,t*2);break}
+    case 'crystal':{const pts=[[0,-r*1.1],[r*0.55,-r*0.3],[r*0.38,r*0.8],[0,r*0.5],[-r*0.38,r*0.8],[-r*0.55,-r*0.3]];ctx.moveTo(cx+pts[0][0],cy+pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(cx+pts[i][0],cy+pts[i][1]);ctx.closePath();break}
+    default:ctx.arc(cx,cy,r,0,Math.PI*2);
+  }
+  if(!outline)ctx.fill();ctx.stroke();
+  ctx.setLineDash([]);ctx.shadowBlur=0;ctx.restore();
+}
+
+function drawObj(cell,cx,cy){
+  ctx.save();ctx.translate(cx,cy);const S=CELL*0.35;const th=getTheme();
+  switch(cell.type){
+    case 'mirror':{
+      const a=cell.rot%2===0?-Math.PI/4:Math.PI/4;ctx.rotate(a);
+      const col=cell.fixed?'#ffcc00':th.accent;
+      // Deep glow
+      ctx.shadowColor=col;ctx.shadowBlur=20;
+      // Glass plate body
+      const mg=ctx.createLinearGradient(-S*0.9,-S*0.14,S*0.9,S*0.14);
+      mg.addColorStop(0,col+'08');mg.addColorStop(0.5,col+'20');mg.addColorStop(1,col+'08');
+      ctx.beginPath();ctx.moveTo(-S*0.92,-S*0.14);ctx.lineTo(S*0.92,-S*0.14);ctx.lineTo(S*0.92,S*0.14);ctx.lineTo(-S*0.92,S*0.14);ctx.closePath();
+      ctx.fillStyle=mg;ctx.fill();
+      ctx.strokeStyle=col+'30';ctx.lineWidth=0.5;ctx.stroke();
+      // Main reflective surface
+      ctx.beginPath();ctx.moveTo(-S*0.9,0);ctx.lineTo(S*0.9,0);ctx.strokeStyle=col;ctx.lineWidth=3.5;ctx.lineCap='round';ctx.stroke();
+      ctx.shadowBlur=0;
+      // Reflection shimmer - animated
+      const shimPos=((AF*0.02)%1.8)-0.9;
+      ctx.beginPath();ctx.moveTo(S*shimPos-S*0.3,-S*0.06);ctx.lineTo(S*shimPos-S*0.05,-S*0.06);
+      ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=1.8;ctx.lineCap='round';ctx.stroke();
+      ctx.beginPath();ctx.moveTo(-S*0.6,-S*0.06);ctx.lineTo(-S*0.45,-S*0.06);
+      ctx.strokeStyle='rgba(255,255,255,0.35)';ctx.lineWidth=1;ctx.stroke();
+      // Glowing edge borders
+      ctx.beginPath();ctx.moveTo(-S*0.9,-S*0.14);ctx.lineTo(S*0.9,-S*0.14);
+      ctx.strokeStyle='rgba(255,255,255,0.2)';ctx.lineWidth=0.8;ctx.stroke();
+      // Center jewel - enhanced
+      const jg=ctx.createRadialGradient(-1,-1.5,0,0,0,5);
+      jg.addColorStop(0,'rgba(255,255,255,1)');jg.addColorStop(0.4,'rgba(255,255,255,0.8)');jg.addColorStop(1,col+'99');
+      ctx.beginPath();ctx.arc(0,0,4.5,0,Math.PI*2);ctx.fillStyle=jg;ctx.shadowColor='rgba(255,255,255,0.8)';ctx.shadowBlur=8;ctx.fill();ctx.shadowBlur=0;
+      break;}
+    case 'prism':{
+      // Animated rainbow interior
+      const prismHue=(AF*1.5)%360;
+      const pg=ctx.createLinearGradient(-S*0.9,S*0.8,S*0.9,S*0.8);
+      pg.addColorStop(0,`hsl(${prismHue},100%,60%)`);pg.addColorStop(0.17,`hsl(${(prismHue+40)%360},100%,60%)`);
+      pg.addColorStop(0.33,`hsl(${(prismHue+80)%360},100%,60%)`);pg.addColorStop(0.5,`hsl(${(prismHue+140)%360},100%,60%)`);
+      pg.addColorStop(0.67,`hsl(${(prismHue+200)%360},100%,60%)`);pg.addColorStop(0.83,`hsl(${(prismHue+260)%360},100%,60%)`);
+      pg.addColorStop(1,`hsl(${(prismHue+320)%360},100%,60%)`);
+      ctx.beginPath();ctx.moveTo(0,-S*1.18);ctx.lineTo(S*1.05,S*0.82);ctx.lineTo(-S*1.05,S*0.82);ctx.closePath();
+      ctx.fillStyle=pg;ctx.globalAlpha=0.28;ctx.fill();ctx.globalAlpha=1;
+      // Multi-layer glow outline
+      ctx.shadowColor='#cc44ff';ctx.shadowBlur=20;
+      ctx.strokeStyle='#cc44ff';ctx.lineWidth=2.8;ctx.stroke();
+      ctx.shadowColor='#ff44aa';ctx.shadowBlur=8;
+      ctx.strokeStyle='rgba(255,68,170,0.4)';ctx.lineWidth=1;ctx.stroke();
+      ctx.shadowBlur=0;
+      // Face highlights
+      ctx.strokeStyle='rgba(255,255,255,0.3)';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.moveTo(-S*0.52,-S*0.08);ctx.lineTo(0,-S*1.08);ctx.lineTo(S*0.52,-S*0.08);ctx.stroke();
+      // Bottom base shimmer
+      ctx.strokeStyle='rgba(255,255,255,0.18)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(-S*0.95,S*0.78);ctx.lineTo(S*0.95,S*0.78);ctx.stroke();
+      // Top crystal vertex - pulsing
+      const vp=1+0.4*Math.sin(AF*0.08);
+      ctx.beginPath();ctx.arc(0,-S*1.18,3.5*vp,0,Math.PI*2);
+      const vg=ctx.createRadialGradient(0,-S*1.18,0,0,-S*1.18,5*vp);
+      vg.addColorStop(0,'rgba(255,255,255,1)');vg.addColorStop(1,'rgba(204,68,255,0)');
+      ctx.fillStyle=vg;ctx.shadowColor='white';ctx.shadowBlur=12;ctx.fill();ctx.shadowBlur=0;
+      break;}
+    case 'splitter':{
+      // Splitter cross with glow
+      ctx.shadowColor='#ff8800';ctx.shadowBlur=14;
+      ctx.strokeStyle='#ff8800';ctx.lineWidth=3;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(-S*0.9,0);ctx.lineTo(S*0.9,0);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,-S*0.9);ctx.lineTo(0,S*0.9);ctx.stroke();
+      ctx.shadowBlur=0;
+      // Diagonal hints
+      ctx.strokeStyle='rgba(255,136,0,0.3)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(-S*0.6,-S*0.6);ctx.lineTo(S*0.6,S*0.6);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(S*0.6,-S*0.6);ctx.lineTo(-S*0.6,S*0.6);ctx.stroke();
+      // Center hub
+      const sg=ctx.createRadialGradient(0,0,0,0,0,6);
+      sg.addColorStop(0,'rgba(255,255,255,0.9)');sg.addColorStop(0.5,'#ff8800');sg.addColorStop(1,'transparent');
+      ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.fillStyle=sg;ctx.fill();
+      break;}
+    case 'mixer':{
+      // Animated rainbow spinning mixer (conicGradient with fallback)
+      let mg;
+      try {
+        mg=ctx.createConicGradient(AF*0.025,0,0);
+        mg.addColorStop(0,'#ff2255');mg.addColorStop(0.17,'#ff8800');mg.addColorStop(0.33,'#ffcc00');mg.addColorStop(0.5,'#00ff88');mg.addColorStop(0.67,'#00f0ff');mg.addColorStop(0.83,'#cc44ff');mg.addColorStop(1,'#ff2255');
+      } catch(e) {
+        // Fallback: radial gradient for older Android
+        mg=ctx.createRadialGradient(0,0,0,0,0,S*0.95);
+        const h=(AF*4)%360;
+        mg.addColorStop(0,`hsl(${h},100%,60%)`);mg.addColorStop(0.5,`hsl(${(h+120)%360},100%,55%)`);mg.addColorStop(1,`hsl(${(h+240)%360},100%,50%)`);
+      }
+      ctx.beginPath();ctx.arc(0,0,S*0.95,0,Math.PI*2);
+      ctx.fillStyle=mg;ctx.globalAlpha=0.35;ctx.fill();ctx.globalAlpha=1;
+      // Outer ring
+      ctx.strokeStyle='#ff44aa';ctx.lineWidth=2.5;ctx.shadowColor='#ff44aa';ctx.shadowBlur=16;
+      ctx.beginPath();ctx.arc(0,0,S*0.95,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;
+      // Inner ring
+      ctx.strokeStyle='rgba(255,68,170,0.4)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.arc(0,0,S*0.55,0,Math.PI*2);ctx.stroke();
+      // Center
+      ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);
+      const cg=ctx.createRadialGradient(0,0,0,0,0,5);
+      cg.addColorStop(0,'#fff');cg.addColorStop(1,'rgba(255,68,170,0.5)');
+      ctx.fillStyle=cg;ctx.fill();
+      break;}
+    case 'portal':{
+      const pp=0.8+0.2*Math.sin(AF*0.1);
+      // Outer ring
+      ctx.strokeStyle='#cc44ff';ctx.lineWidth=2.5;ctx.shadowColor='#cc44ff';ctx.shadowBlur=18;
+      ctx.beginPath();ctx.arc(0,0,S*pp,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;
+      // Inner swirl
+      ctx.save();ctx.rotate(AF*0.04);
+      ctx.strokeStyle='rgba(204,68,255,0.5)';ctx.lineWidth=1;ctx.setLineDash([4,6]);
+      ctx.beginPath();ctx.arc(0,0,S*0.65,0,Math.PI*2);ctx.stroke();ctx.restore();
+      // Core
+      const pog=ctx.createRadialGradient(0,0,0,0,0,S*0.45);
+      pog.addColorStop(0,'rgba(204,68,255,0.6)');pog.addColorStop(0.6,'rgba(204,68,255,0.15)');pog.addColorStop(1,'transparent');
+      ctx.beginPath();ctx.arc(0,0,S*0.45,0,Math.PI*2);ctx.fillStyle=pog;ctx.fill();
+      ctx.setLineDash([]);
+      break;}
+    default:{
+      // Filter — premium lens effect
+      const cname=cell.type.replace('filter_','');const fc=gHex(cname);
+      // Lens barrel
+      const lg=ctx.createLinearGradient(-S*0.45,-S,S*0.45,S);
+      lg.addColorStop(0,fc+'22');lg.addColorStop(0.3,fc+'88');lg.addColorStop(0.5,fc+'cc');lg.addColorStop(0.7,fc+'88');lg.addColorStop(1,fc+'22');
+      ctx.beginPath();
+      ctx.roundRect(-S*0.42,-S*1.0,S*0.84,S*2.0,4);
+      ctx.fillStyle=lg;ctx.fill();
+      ctx.strokeStyle=fc;ctx.lineWidth=2.5;ctx.shadowColor=fc;ctx.shadowBlur=14;ctx.stroke();ctx.shadowBlur=0;
+      // Lens glare
+      ctx.beginPath();ctx.rect(-S*0.15,-S*0.8,S*0.1,S*0.5);
+      ctx.fillStyle='rgba(255,255,255,0.25)';ctx.fill();
+      // Center crystal
+      const flg=ctx.createRadialGradient(0,0,0,0,0,4.5);
+      flg.addColorStop(0,'rgba(255,255,255,0.9)');flg.addColorStop(1,fc+'88');
+      ctx.beginPath();ctx.arc(0,0,4.5,0,Math.PI*2);ctx.fillStyle=flg;ctx.fill();
+    }
+  }
+  // Fixed object indicator — golden hexagon
+  if(cell.fixed){
+    ctx.save();ctx.rotate(AF*0.005);
+    ctx.strokeStyle='rgba(255,204,0,0.5)';ctx.lineWidth=1.5;ctx.setLineDash([3,5]);
+    ctx.shadowColor='rgba(255,204,0,0.3)';ctx.shadowBlur=6;
+    ctx.strokeRect(-S*1.12,-S*1.12,S*2.24,S*2.24);
+    ctx.setLineDash([]);ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ── INPUT ──
+canvas.addEventListener('pointerdown',e=>{
+  e.preventDefault();SND.init();
+  const rect=canvas.getBoundingClientRect();
+  const px=(e.clientX-rect.left)*(canvas.width/rect.width);
+  const py=(e.clientY-rect.top)*(canvas.height/rect.height);
+  const{ox,oy}=getOff();
+  const x=Math.floor((px-ox)/CELL),y=Math.floor((py-oy)/CELL);
+  if(x<0||x>=COLS||y<0||y>=ROWS)return;
+  const lvl=genLevels[curLv];
+  if(x===lvl.source.x&&y===lvl.source.y)return;
+  if(lvl.targets.find(t=>t.x===x&&t.y===y))return;
+  if(cells[y][x]?.fixed){showToast('FIXED OBJECT','#ff2255');SND.play('error');return}
+  const key=`${x},${y}`;
+  if(curTool==='erase'){if(cells[y][x]){undoStack.push({x,y,cell:JSON.parse(JSON.stringify(cells[y][x]))});cells[y][x]=null;lastKey=null;SND.play('click')}return}
+  if(lastKey===key&&cells[y][x]){cells[y][x].rot=(cells[y][x].rot+1)%4;SND.play('rotate');showToast('ROTATED ↻','#ffcc00');return}
+  undoStack.push({x,y,cell:cells[y][x]?JSON.parse(JSON.stringify(cells[y][x])):null});
+  cells[y][x]={type:curTool,rot:0};moves++;lastKey=key;SND.play('place');
+  if(settings.vibration&&navigator.vibrate)navigator.vibrate(15);
+});
+
+function rotLast(){if(!lastKey)return;const[x,y]=lastKey.split(',').map(Number);if(cells[y]?.[x]&&!cells[y][x].fixed){cells[y][x].rot=(cells[y][x].rot+1)%4;SND.play('rotate');showToast('ROTATED ↻','#ffcc00')}}
+function selTool(btn,tool){curTool=tool;lastKey=null;document.querySelectorAll('.tbtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');SND.play('click')}
+
+// ── LEVELS PANEL ──
+function toggleLvPanel(){
+  lvPanelOpen=!lvPanelOpen;
+  document.getElementById('lv-panel').classList.toggle('show',lvPanelOpen);
+  const b=document.getElementById('lv-btn');b.style.color=lvPanelOpen?'var(--cyan)':'';
+  if(lvPanelOpen&&lvRendered===0)renderMoreLvs();
+}
+function renderLvList(){if(!lvPanelOpen)return;document.querySelectorAll('#lv-list .lv-card').forEach((c,i)=>{const s=solvedSet.has(i);c.className='lv-card'+(i===curLv?' cur':'')+(s?' solved':'');c.querySelector('.lv-badge').textContent=s?'✦':i===curLv?'▶':'○'})}
+function renderMoreLvs(){
+  ensureLvs(lvRendered+30);
+  const list=document.getElementById('lv-list');const frag=document.createDocumentFragment();
+  for(let i=lvRendered;i<lvRendered+30&&i<genLevels.length;i++){
+    const lv=genLevels[i];const isSolved=solvedSet.has(i);
+    const card=document.createElement('div');
+    card.className='lv-card'+(i===curLv?' cur':'')+(isSolved?' solved':'');
+    const dots=lv.targets.map(t=>`<div class="lv-dot" style="background:${t.needColor?gHex(t.needColor):'#1a3a5a'}"></div>`).join('');
+    card.innerHTML=`<div class="lv-num">${String(i+1).padStart(3,'0')}</div><div class="lv-info"><div class="lv-name">${lv.name}</div><div class="lv-meta"><span class="lv-diff d-${lv.diffKey}">${lv.difficulty}</span><span>${lv.targets.length}T</span></div><div class="lv-dots">${dots}</div></div><div class="lv-badge">${isSolved?'✦':i===curLv?'▶':'○'}</div>`;
+    card.onclick=()=>loadLv(i);frag.appendChild(card);
+  }
+  list.appendChild(frag);lvRendered+=30;
+}
+
+// ── COIN ANIM ──
+function spawnCoin(){
+  const el=document.createElement('div');el.className='coin-fly';el.textContent='🪙';
+  el.style.left=(20+Math.random()*60)+'%';el.style.top='40%';
+  document.body.appendChild(el);setTimeout(()=>el.remove(),950);
+}
+
+// ── TOAST ──
+let toastT=null;
+function showToast(msg,color='#2a4a6a'){
+  const t=document.getElementById('toast');t.textContent=msg;t.style.color=color;t.style.borderColor=color;
+  t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1600);
+}
+
+// ── SETTINGS menu shortcut from toolbar ──
+// (accessible via SHOP → or added as settings icon below)
+
+// ══════════════════════════════════════════════════════════════════
+//  🧠 MIND CHALLENGE ENGINE — 20 Handcrafted Levels
+//  Har level manually design kiya gaya hai — pure evil puzzles!
+// ══════════════════════════════════════════════════════════════════
+
+/*
+  Level format:
+  name      : Level ka naam
+  tagline   : Short challenge description
+  timeLimit : Seconds mein (0 = no limit)
+  source    : {x, y, dir, color}   — Light source
+  targets   : [{x,y,needColor}]    — Crystals jo hit karni hain
+  fixed     : [{x,y,type,rot}]     — Pre-placed immovable objects
+  maxMoves  : Kitne objects rakh sakte ho (0 = unlimited)
+  difficulty: 'hard'|'expert'|'master'
+  hint      : Ek hint string
+*/
+
+const CHALLENGE_LEVELS = [
+
+  // ─────────────────────────────────────────────────────
+  // TIER 1 — WARM UP (levels 1-4)
+  // ─────────────────────────────────────────────────────
+
+  { // 1: THE CORNER TRAP
+    name:'THE CORNER TRAP', tagline:'Simple bounce… or is it?',
+    timeLimit:90, difficulty:'hard', diffKey:'hard', maxMoves:3,
+    hint:'East se South banana hai — ek hi mirror kaafi hai',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:9,y:0,needColor:null},{x:9,y:8,needColor:null}],
+    fixed:[
+      {x:5,y:4,type:'splitter',rot:0},
+      {x:9,y:4,type:'mirror',rot:0},
+    ]
+  },
+
+  { // 2: RED OR DEAD
+    name:'RED OR DEAD', tagline:'Wrong color = instant fail',
+    timeLimit:75, difficulty:'hard', diffKey:'hard', maxMoves:2,
+    hint:'Pehle filter lagao, phir redirect karo',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:5,y:0,needColor:'red'},{x:5,y:8,needColor:'blue'}],
+    fixed:[
+      {x:3,y:4,type:'prism',rot:0},
+      {x:5,y:4,type:'mirror',rot:1},
+    ]
+  },
+
+  { // 3: THE ZIGZAG
+    name:'THE ZIGZAG', tagline:'Beam must bounce 4 times',
+    timeLimit:80, difficulty:'hard', diffKey:'hard', maxMoves:4,
+    hint:'Har bounce ke baad direction change hoti hai — N→E→S→W',
+    source:{x:0,y:0,dir:'E',color:'white'},
+    targets:[{x:9,y:8,needColor:null}],
+    fixed:[
+      {x:3,y:0,type:'mirror',rot:1},
+      {x:3,y:8,type:'mirror',rot:0},
+      {x:7,y:8,type:'mirror',rot:1},
+    ]
+  },
+
+  { // 4: TWIN CRYSTALS
+    name:'TWIN CRYSTALS', tagline:'One beam, two specific colors',
+    timeLimit:70, difficulty:'hard', diffKey:'hard', maxMoves:3,
+    hint:'Prism se split karo, phir filter aur redirect',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:9,y:2,needColor:'green'},{x:9,y:6,needColor:'red'}],
+    fixed:[
+      {x:4,y:4,type:'prism',rot:0},
+      {x:9,y:4,type:'mirror',rot:0},
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────
+  // TIER 2 — BRAIN SQUEEZE (levels 5-9)
+  // ─────────────────────────────────────────────────────
+
+  { // 5: THE LABYRINTH
+    name:'THE LABYRINTH', tagline:'Fixed walls block every obvious path',
+    timeLimit:100, difficulty:'expert', diffKey:'expert', maxMoves:4,
+    hint:'Walls ke gaps ko find karo — direct path nahi hai',
+    source:{x:0,y:1,dir:'E',color:'white'},
+    targets:[{x:8,y:7,needColor:null}],
+    fixed:[
+      {x:2,y:0,type:'mirror',rot:1,fixed:true},{x:2,y:3,type:'mirror',rot:0,fixed:true},
+      {x:5,y:3,type:'mirror',rot:1,fixed:true},{x:5,y:6,type:'mirror',rot:0,fixed:true},
+      {x:8,y:6,type:'mirror',rot:1,fixed:true},
+      // Walls — filters blocking wrong paths
+      {x:4,y:1,type:'filter_red',fixed:true},{x:4,y:5,type:'filter_blue',fixed:true},
+    ]
+  },
+
+  { // 6: COLOR SEQUENCE
+    name:'COLOR SEQUENCE', tagline:'R→G→B in exact order',
+    timeLimit:90, difficulty:'expert', diffKey:'expert', maxMoves:3,
+    hint:'Teen targets hain — teen alag colors — ek hi source',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:3,y:0,needColor:'red'},
+      {x:6,y:0,needColor:'green'},
+      {x:9,y:0,needColor:'blue'},
+    ],
+    fixed:[
+      {x:3,y:4,type:'prism',rot:0},
+      {x:3,y:2,type:'mirror',rot:0,fixed:true},
+      {x:6,y:4,type:'mirror',rot:0,fixed:true},
+      {x:9,y:4,type:'mirror',rot:0,fixed:true},
+    ]
+  },
+
+  { // 7: THE BOUNCER
+    name:'THE BOUNCER', tagline:'8+ bounces required to reach target',
+    timeLimit:110, difficulty:'expert', diffKey:'expert', maxMoves:2,
+    hint:'Sirf 2 mirrors place karne hain baaki sab fixed hain',
+    source:{x:0,y:0,dir:'E',color:'white'},
+    targets:[{x:5,y:4,needColor:null}],
+    fixed:[
+      {x:2,y:0,type:'mirror',rot:1,fixed:true},
+      {x:2,y:2,type:'mirror',rot:0,fixed:true},
+      {x:4,y:2,type:'mirror',rot:1,fixed:true},
+      {x:4,y:6,type:'mirror',rot:0,fixed:true},
+      {x:7,y:6,type:'mirror',rot:1,fixed:true},
+      {x:7,y:4,type:'mirror',rot:0,fixed:true},
+    ]
+  },
+
+  { // 8: PORTAL MAZE
+    name:'PORTAL MAZE', tagline:'Portals create shortcuts — use them wisely',
+    timeLimit:95, difficulty:'expert', diffKey:'expert', maxMoves:3,
+    hint:'Portal ke through beam bhejo aur dusri side redirect karo',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:9,y:4,needColor:'purple'}],
+    fixed:[
+      {x:3,y:4,type:'portal',fixed:true},
+      {x:6,y:2,type:'portal',fixed:true},
+      {x:9,y:2,type:'mirror',rot:1,fixed:true},
+      {x:4,y:4,type:'filter_blue',fixed:true},
+    ]
+  },
+
+  { // 9: SPLIT AND CONQUER
+    name:'SPLIT & CONQUER', tagline:'4 targets, one beam, limited moves',
+    timeLimit:120, difficulty:'expert', diffKey:'expert', maxMoves:4,
+    hint:'Splitter + Prism combination use karo',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:0,needColor:'red'},
+      {x:9,y:8,needColor:'blue'},
+      {x:5,y:0,needColor:'green'},
+      {x:5,y:8,needColor:null},
+    ],
+    fixed:[
+      {x:3,y:4,type:'prism',rot:0},
+      {x:7,y:4,type:'splitter',rot:0,fixed:true},
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────
+  // TIER 3 — MIND MELTER (levels 10-14)
+  // ─────────────────────────────────────────────────────
+
+  { // 10: THE PRISON
+    name:'THE PRISON', tagline:'Beam is trapped — find the only exit',
+    timeLimit:80, difficulty:'expert', diffKey:'expert', maxMoves:2,
+    hint:'Walls ke beech ek hi opening hai — woh dhundho',
+    source:{x:4,y:4,dir:'E',color:'white'},
+    targets:[{x:0,y:0,needColor:null},{x:9,y:8,needColor:null}],
+    fixed:[
+      // Prison walls
+      {x:5,y:3,type:'filter_red',fixed:true},{x:5,y:4,type:'filter_red',fixed:true},{x:5,y:5,type:'filter_red',fixed:true},
+      {x:3,y:3,type:'filter_red',fixed:true},{x:3,y:4,type:'filter_red',fixed:true},{x:3,y:5,type:'filter_red',fixed:true},
+      {x:4,y:5,type:'filter_red',fixed:true},
+      {x:9,y:4,type:'mirror',rot:1,fixed:true},
+    ]
+  },
+
+  { // 11: RAINBOW CHAIN
+    name:'RAINBOW CHAIN', tagline:'White→Split→Mix→Target in exact colors',
+    timeLimit:130, difficulty:'master', diffKey:'master', maxMoves:4,
+    hint:'Mix karte raho — final color purple hona chahiye',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:4,needColor:'purple'},
+      {x:5,y:0,needColor:'orange'},
+      {x:5,y:8,needColor:'cyan'},
+    ],
+    fixed:[
+      {x:3,y:4,type:'prism',rot:0},
+      {x:5,y:4,type:'mixer',fixed:true},
+      {x:7,y:4,type:'mirror',rot:0,fixed:true},
+    ]
+  },
+
+  { // 12: THE CROSSFIRE
+    name:'THE CROSSFIRE', tagline:'Two beams must NOT interfere',
+    timeLimit:110, difficulty:'master', diffKey:'master', maxMoves:3,
+    hint:'Dono beams ko alag paths pe rakho — cross mat karna',
+    source:{x:0,y:2,dir:'E',color:'red'},
+    targets:[
+      {x:9,y:2,needColor:'red'},
+      {x:5,y:8,needColor:'blue'},
+    ],
+    fixed:[
+      {x:5,y:0,type:'portal',fixed:true},
+      {x:5,y:6,type:'portal',fixed:true},
+      {x:0,y:6,type:'mirror',rot:0,fixed:true},
+    ]
+  },
+
+  { // 13: NINE LIVES
+    name:'NINE LIVES', tagline:'Nine targets — one source — no mistakes',
+    timeLimit:150, difficulty:'master', diffKey:'master', maxMoves:6,
+    hint:'Grid pattern mein sochho — systematic approach',
+    source:{x:0,y:0,dir:'E',color:'white'},
+    targets:[
+      {x:2,y:0,needColor:null},{x:4,y:0,needColor:null},{x:6,y:0,needColor:null},{x:8,y:0,needColor:null},
+      {x:9,y:2,needColor:null},{x:9,y:4,needColor:null},{x:9,y:6,needColor:null},{x:9,y:8,needColor:null},
+      {x:5,y:8,needColor:null},
+    ],
+    fixed:[
+      {x:9,y:0,type:'splitter',rot:0,fixed:true},
+    ]
+  },
+
+  { // 14: THE SNIPER
+    name:'THE SNIPER', tagline:'One shot, one cell available',
+    timeLimit:60, difficulty:'master', diffKey:'master', maxMoves:1,
+    hint:'Sirf 1 object place kar sakte ho — kahan lagaoge?',
+    source:{x:0,y:0,dir:'E',color:'white'},
+    targets:[{x:9,y:8,needColor:null}],
+    fixed:[
+      {x:3,y:0,type:'mirror',rot:1,fixed:true},
+      {x:3,y:5,type:'mirror',rot:0,fixed:true},
+      {x:7,y:5,type:'mirror',rot:1,fixed:true},
+    ]
+  },
+
+  // ─────────────────────────────────────────────────────
+  // TIER 4 — SANITY DESTROYER (levels 15-20)
+  // ─────────────────────────────────────────────────────
+
+  { // 15: CHAOS THEORY
+    name:'CHAOS THEORY', tagline:'Everything changes every second',
+    timeLimit:100, difficulty:'master', diffKey:'master', maxMoves:5,
+    hint:'Fixed pieces ghoomte nahi — aap ke moves ghoomte hain',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:0,needColor:'red'},
+      {x:9,y:4,needColor:'green'},
+      {x:9,y:8,needColor:'blue'},
+    ],
+    fixed:[
+      {x:3,y:4,type:'prism',rot:0},
+      {x:6,y:0,type:'filter_red',fixed:true},
+      {x:6,y:4,type:'filter_green',fixed:true},
+      {x:6,y:8,type:'filter_blue',fixed:true},
+      {x:9,y:4,type:'splitter',rot:0,fixed:true},
+    ]
+  },
+
+  { // 16: THE MIRROR ROOM
+    name:'THE MIRROR ROOM', tagline:'12 fixed mirrors — find the only path',
+    timeLimit:120, difficulty:'master', diffKey:'master', maxMoves:2,
+    hint:'Fixed mirrors ka path trace karo mentally pehle',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[{x:9,y:4,needColor:null},{x:4,y:0,needColor:null}],
+    fixed:[
+      {x:1,y:4,type:'mirror',rot:1,fixed:true},{x:1,y:1,type:'mirror',rot:0,fixed:true},
+      {x:4,y:1,type:'mirror',rot:1,fixed:true},{x:4,y:6,type:'mirror',rot:0,fixed:true},
+      {x:7,y:6,type:'mirror',rot:1,fixed:true},{x:7,y:2,type:'mirror',rot:0,fixed:true},
+      {x:9,y:2,type:'mirror',rot:1,fixed:true},
+      {x:2,y:7,type:'mirror',rot:0,fixed:true},{x:6,y:7,type:'mirror',rot:1,fixed:true},
+      {x:8,y:4,type:'mirror',rot:0,fixed:true},
+    ]
+  },
+
+  { // 17: COLOR PRISON
+    name:'COLOR PRISON', tagline:'Wrong color destroys the beam instantly',
+    timeLimit:90, difficulty:'master', diffKey:'master', maxMoves:3,
+    hint:'Sahi filter sequence: white→prism→filter→target',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:1,needColor:'pink'},
+      {x:9,y:4,needColor:'cyan'},
+      {x:9,y:7,needColor:'orange'},
+    ],
+    fixed:[
+      {x:3,y:4,type:'prism',rot:0},
+      {x:6,y:4,type:'splitter',rot:0,fixed:true},
+      {x:9,y:4,type:'mirror',rot:0,fixed:true},
+    ]
+  },
+
+  { // 18: THE GAUNTLET
+    name:'THE GAUNTLET', tagline:'5 targets, 30 seconds, no hints',
+    timeLimit:30, difficulty:'master', diffKey:'master', maxMoves:5,
+    hint:'Speed! Speed! Speed! Mirror → splitter → prism chain',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:0,needColor:null},{x:9,y:2,needColor:null},{x:9,y:4,needColor:null},
+      {x:9,y:6,needColor:null},{x:9,y:8,needColor:null},
+    ],
+    fixed:[
+      {x:5,y:4,type:'splitter',rot:0,fixed:true},
+      {x:9,y:4,type:'splitter',rot:0,fixed:true},
+      {x:9,y:2,type:'splitter',rot:0,fixed:true},
+    ]
+  },
+
+  { // 19: RECURSIVE NIGHTMARE
+    name:'RECURSIVE NIGHTMARE', tagline:'Portals within portals — beam loops',
+    timeLimit:120, difficulty:'master', diffKey:'master', maxMoves:4,
+    hint:'Portal se niklo to seedha agle portal mein mat jao',
+    source:{x:0,y:0,dir:'S',color:'white'},
+    targets:[
+      {x:9,y:9>8?8:8,needColor:'purple'},
+      {x:0,y:8,needColor:'green'},
+    ],
+    fixed:[
+      {x:0,y:3,type:'portal',fixed:true},
+      {x:5,y:3,type:'portal',fixed:true},
+      {x:5,y:0,type:'prism',rot:0,fixed:true},
+      {x:9,y:0,type:'mirror',rot:1,fixed:true},
+      {x:9,y:5,type:'mirror',rot:0,fixed:true},
+    ]
+  },
+
+  { // 20: THE FINAL REFRACTION ★
+    name:'THE FINAL REFRACTION ★', tagline:'The ultimate mind challenge',
+    timeLimit:180, difficulty:'master', diffKey:'master', maxMoves:6,
+    hint:'Sab kuch use karo — mirror, prism, splitter, filter, portal',
+    source:{x:0,y:4,dir:'E',color:'white'},
+    targets:[
+      {x:9,y:0,needColor:'red'},
+      {x:9,y:4,needColor:'cyan'},
+      {x:9,y:8,needColor:'purple'},
+      {x:4,y:0,needColor:'green'},
+      {x:4,y:8,needColor:'yellow'},
+    ],
+    fixed:[
+      {x:3,y:4,type:'prism',rot:0},
+      {x:6,y:4,type:'splitter',rot:0,fixed:true},
+      {x:4,y:4,type:'mixer',fixed:true},
+      {x:9,y:4,type:'mirror',rot:0,fixed:true},
+      {x:4,y:2,type:'filter_green',fixed:true},
+      {x:4,y:6,type:'filter_yellow',fixed:true},
+    ]
+  },
+
+];
+
+// ──────────────────────────────────────────────
+//  CHALLENGE MODE STATE & LOGIC
+// ──────────────────────────────────────────────
+let chMode = false;
+let chLives = 3;
+let chTimerVal = 60;
+let chTimerInterval = null;
+let chCurrentIdx = 0;
+let chSelectedLv = 0;
+let chSolvedSet = new Set();
+let chScores = new Array(CHALLENGE_LEVELS.length).fill(0);
+
+function startChallengeMode() {
+  document.getElementById('main-menu').classList.add('hide');
+  renderChLvGrid();
+  document.getElementById('ch-panel').classList.add('show');
+}
+
+function renderChLvGrid() {
+  const grid = document.getElementById('ch-lvl-grid');
+  grid.innerHTML = '';
+  CHALLENGE_LEVELS.forEach((lv, i) => {
+    const card = document.createElement('div');
+    const solved = chSolvedSet.has(i);
+    const locked = i > 0 && !chSolvedSet.has(i - 1) && i !== chCurrentIdx;
+    const isCur = i === chSelectedLv;
+    card.className = 'ch-lvl-card' + (solved ? ' solved' : locked ? ' locked' : isCur ? ' current' : '');
+    card.innerHTML = `<div class="ch-lvl-num">${i + 1}</div><div>${solved ? '✦' : locked ? '🔒' : '○'}</div>`;
+    if (!locked) card.onclick = () => {
+      chSelectedLv = i;
+      document.querySelectorAll('.ch-lvl-card').forEach((c,j) => {
+        c.className = 'ch-lvl-card' + (chSolvedSet.has(j)?' solved':j>0&&!chSolvedSet.has(j-1)&&j!==chSelectedLv?' locked':j===chSelectedLv?' current':'');
+      });
+    };
+    grid.appendChild(card);
+  });
+}
+
+function beginChallenge(idx) {
+  const lv = CHALLENGE_LEVELS[idx];
+  if (!lv) return;
+  chMode = true;
+  chCurrentIdx = idx;
+  chLives = 3;
+  document.getElementById('ch-panel').classList.remove('show');
+
+  // Show game UI
+  document.getElementById('game-header').style.display = 'flex';
+  document.getElementById('game-canvas-wrap').style.display = 'block';
+  document.getElementById('toolbar').style.display = 'flex';
+  document.getElementById('ch-hud').classList.add('show');
+
+  // Update diff badge
+  const b = document.getElementById('diff-badge');
+  b.textContent = '🧠 CHALLENGE'; b.className = 'ch-badge';
+
+  updateChLives();
+  loadChallengeLv(idx);
+  resize();
+  if (!drawStarted) { drawStarted = true; draw(); }
+  SND.init();
+}
+
+function loadChallengeLv(idx) {
+  const lv = CHALLENGE_LEVELS[idx];
+  if (!lv) { winChallenge(); return; }
+
+  // Set level name in HUD
+  document.getElementById('ch-lv-name').textContent = lv.name;
+
+  // Inject into genLevels slot 0 temporarily
+  genLevels[0] = {
+    name: lv.name,
+    source: lv.source,
+    targets: lv.targets,
+    fixed: lv.fixed || [],
+    hint: lv.hint,
+    difficulty: lv.difficulty.toUpperCase(),
+    diffKey: lv.diffKey,
+    colorCount: 5,
+  };
+  curLv = 0;
+  solved = false;
+  moves = 0;
+  lastKey = null;
+  undoStack = [];
+  document.getElementById('win-ov').classList.remove('show');
+  initGrid();
+  for (const f of lv.fixed || []) cells[f.y][f.x] = { type: f.type, rot: f.rot || 0, fixed: true };
+  if (lvPanelOpen) toggleLvPanel();
+  updateHUD();
+  SND.play('click');
+  showToast('💡 ' + lv.hint, '#ff8800');
+
+  // Start timer
+  startChTimer(lv.timeLimit || 0);
+}
+
+function startChTimer(seconds) {
+  clearInterval(chTimerInterval);
+  const el = document.getElementById('ch-timer');
+  if (!seconds) { el.textContent = '∞'; el.style.color = '#2a5a7a'; return; }
+  chTimerVal = seconds;
+  el.textContent = chTimerVal;
+  el.style.color = '#ff2255';
+  chTimerInterval = setInterval(() => {
+    chTimerVal--;
+    el.textContent = chTimerVal;
+    if (chTimerVal <= 10) { el.style.color = '#ff2255'; SND.play('error'); }
+    else if (chTimerVal <= 30) el.style.color = '#ff8800';
+    if (chTimerVal <= 0) {
+      clearInterval(chTimerInterval);
+      loseChLife('⏱ TIME UP!');
+    }
+  }, 1000);
+}
+
+function updateChLives() {
+  for (let i = 0; i < 3; i++) {
+    document.getElementById('ld' + i).className = 'life-dot' + (i >= chLives ? ' lost' : '');
+  }
+}
+
+function loseChLife(reason) {
+  clearInterval(chTimerInterval);
+  chLives--;
+  updateChLives();
+  SND.play('error');
+  if (chLives <= 0) {
+    showToast('💀 GAME OVER! ' + reason, '#ff2255');
+    setTimeout(() => {
+      chMode = false;
+      document.getElementById('ch-hud').classList.remove('show');
+      // Reset diff badge
+      const b = document.getElementById('diff-badge');
+      b.className = 'diff-badge d-' + (genLevels[curLv]?.diffKey || 'easy');
+      b.textContent = genLevels[curLv]?.difficulty || 'EASY';
+      renderChLvGrid();
+      document.getElementById('ch-panel').classList.add('show');
+      document.getElementById('main-menu').classList.remove('hide');
+      document.getElementById('ch-panel').classList.remove('show');
+      document.getElementById('game-header').style.display = 'none';
+      document.getElementById('game-canvas-wrap').style.display = 'none';
+      document.getElementById('toolbar').style.display = 'none';
+      document.getElementById('main-menu').classList.remove('hide');
+    }, 2000);
+  } else {
+    showToast('💔 ' + reason + ' — ' + chLives + ' lives left', '#ff2255');
+    setTimeout(() => loadChallengeLv(chCurrentIdx), 1500);
+  }
+}
+
+function winChallenge() {
+  clearInterval(chTimerInterval);
+  chSolvedSet.add(chCurrentIdx);
+  const timeBonus = chTimerVal * 10;
+  const pts = 1000 + timeBonus;
+  chScores[chCurrentIdx] = pts;
+  score += pts;
+  coins += 30 + chCurrentIdx * 5;
+  updateHUD();
+  spawnCoin();
+  SND.play('win');
+  showToast('🧠 CHALLENGE SOLVED! +' + pts + ' pts', '#ffcc00');
+}
+
+// ── Override win check for challenge mode ──
+const _origCheckWin = checkWin;
+// We hook into the draw loop's win detection by patching the post-win logic:
+const _origNextLv = nextLv;
+function nextLv() {
+  if (chMode) {
+    winChallenge();
+    const next = chCurrentIdx + 1;
+    if (next < CHALLENGE_LEVELS.length) {
+      chCurrentIdx = next;
+      chSelectedLv = next;
+      setTimeout(() => {
+        document.getElementById('win-ov').classList.remove('show');
+        loadChallengeLv(next);
+      }, 1200);
+    } else {
+      showToast('🏆 ALL CHALLENGES COMPLETE! LEGEND!', '#ffcc00');
+      setTimeout(() => {
+        chMode = false;
+        document.getElementById('ch-hud').classList.remove('show');
+        document.getElementById('game-header').style.display = 'none';
+        document.getElementById('game-canvas-wrap').style.display = 'none';
+        document.getElementById('toolbar').style.display = 'none';
+        document.getElementById('main-menu').classList.remove('hide');
+      }, 2500);
+    }
+    return;
+  }
+  loadLv(curLv + 1); SND.play('click');
+}
+
+// ══ END CHALLENGE ENGINE ══
+
+// ── WIN PARTICLE BURST ──
+(function(){
+  const WPC = document.getElementById('win-particles');
+  let wpCtx, wpParticles=[], wpRunning=false;
+  function wpInit(){
+    if(!WPC)return;
+    WPC.width=window.innerWidth;WPC.height=window.innerHeight;
+    wpCtx=WPC.getContext('2d');
+  }
+  function wpSpawn(){
+    const cx=window.innerWidth/2, cy=window.innerHeight*0.4;
+    const colors=['#00f0ff','#ff2255','#ffcc00','#00ff88','#cc44ff','#ff8800','#ff44aa','#ffffff'];
+    wpParticles=[];
+    for(let i=0;i<80;i++){
+      const angle=Math.random()*Math.PI*2;
+      const speed=2+Math.random()*6;
+      wpParticles.push({
+        x:cx,y:cy,
+        vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-3,
+        ax:0,ay:0.12,
+        r:2+Math.random()*4,
+        color:colors[Math.floor(Math.random()*colors.length)],
+        alpha:1,decay:0.01+Math.random()*0.015,
+        rot:Math.random()*Math.PI*2,
+        rotV:(Math.random()-0.5)*0.2,
+        type:Math.random()<0.6?'circle':'star'
+      });
+    }
+    // Beam streaks
+    for(let i=0;i<20;i++){
+      const angle=Math.random()*Math.PI*2;
+      const speed=8+Math.random()*12;
+      wpParticles.push({
+        x:cx,y:cy,
+        vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-4,
+        ax:0,ay:0.06,
+        r:1,len:20+Math.random()*40,
+        color:'#ffffff',alpha:0.8,decay:0.025,
+        rot:angle,rotV:0,type:'streak',
+        dx:Math.cos(angle),dy:Math.sin(angle)
+      });
+    }
+  }
+  function wpDraw(){
+    if(!wpCtx)return;
+    wpCtx.clearRect(0,0,WPC.width,WPC.height);
+    wpParticles=wpParticles.filter(p=>p.alpha>0.01);
+    if(!wpParticles.length){wpRunning=false;WPC.style.display='none';return;}
+    for(const p of wpParticles){
+      p.x+=p.vx;p.y+=p.vy;p.vx+=p.ax;p.vy+=p.ay;
+      p.vx*=0.98;p.alpha-=p.decay;p.rot+=p.rotV;
+      if(p.alpha<0)p.alpha=0;
+      wpCtx.save();wpCtx.globalAlpha=p.alpha;
+      if(p.type==='streak'){
+        wpCtx.strokeStyle=p.color;wpCtx.lineWidth=p.r*1.5;wpCtx.lineCap='round';
+        wpCtx.shadowColor=p.color;wpCtx.shadowBlur=6;
+        wpCtx.beginPath();wpCtx.moveTo(p.x,p.y);wpCtx.lineTo(p.x-p.dx*p.len*p.alpha,p.y-p.dy*p.len*p.alpha);
+        wpCtx.stroke();
+      } else if(p.type==='star'){
+        wpCtx.translate(p.x,p.y);wpCtx.rotate(p.rot);
+        wpCtx.fillStyle=p.color;wpCtx.shadowColor=p.color;wpCtx.shadowBlur=8;
+        wpCtx.beginPath();
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;const ri=i%2===0?p.r:p.r*0.4;
+          i===0?wpCtx.moveTo(ri*Math.cos(a),ri*Math.sin(a)):wpCtx.lineTo(ri*Math.cos(a),ri*Math.sin(a));
+        }
+        wpCtx.closePath();wpCtx.fill();
+      } else {
+        wpCtx.beginPath();wpCtx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        wpCtx.fillStyle=p.color;wpCtx.shadowColor=p.color;wpCtx.shadowBlur=p.r*3;wpCtx.fill();
+      }
+      wpCtx.restore();
+    }
+    if(wpRunning)requestAnimationFrame(wpDraw);
+  }
+  window.triggerWinParticles=function(){
+    wpInit();wpSpawn();WPC.style.display='block';
+    if(!wpRunning){wpRunning=true;wpDraw();}
+    setTimeout(()=>{wpRunning=false;WPC.style.display='none';},3500);
+  };
+})();
+
+// ── INIT ──
+initMenuParticles();
+applyTheme('cyber');
+loadLv(0);
+// Start draw loop even before game starts (for menu bg)
+draw();
+
+// ══ AD GATE SYSTEM ══
+// Hint, Skip, Undo, Erase ke liye rewarded ad dikhao
+
+let _agmPendingAction = null;
+
+const AD_GATE_CONFIG = {
+  hint: {
+    icon: '💡',
+    title: 'FREE HINT',
+    desc: 'Ek short ad dekho aur <strong style="color:#ffcc00">HINT</strong> bilkul free pao!',
+    watchLabel: '📺 AD DEKHO — HINT PAO',
+    freeUsesPerLevel: 0, // Har baar ad
+  },
+  skip: {
+    icon: '⏭',
+    title: 'LEVEL SKIP',
+    desc: 'Ek short ad dekho aur yeh level <strong style="color:#cc44ff">SKIP</strong> karo — koi penalty nahi!',
+    watchLabel: '📺 AD DEKHO — SKIP KARO',
+    freeUsesPerLevel: 0,
+  },
+  undo: {
+    icon: '↩',
+    title: 'FREE UNDO',
+    desc: 'Ek short ad dekho aur apna last move <strong style="color:#ff8800">UNDO</strong> karo!',
+    watchLabel: '📺 AD DEKHO — UNDO KARO',
+    freeUsesPerLevel: 2, // Pehle 2 undo free hain
+  },
+  erase: {
+    icon: '✕',
+    title: 'ERASE TOOL',
+    desc: 'Ek short ad dekho aur <strong style="color:#ff2255">ERASE</strong> tool use karo!',
+    watchLabel: '📺 AD DEKHO — ERASE KARO',
+    freeUsesPerLevel: 3, // Pehle 3 erase free hain
+  },
+};
+
+// Track free uses per level
+let _freeUses = { undo: 0, erase: 0 };
+let _lastFreeUseLv = -1;
+
+function adGatedAction(action, btnEl) {
+  // Level change pe free uses reset karo
+  if (_lastFreeUseLv !== curLv) {
+    _freeUses = { undo: 0, erase: 0 };
+    _lastFreeUseLv = curLv;
+  }
+
+  const cfg = AD_GATE_CONFIG[action];
+  const freeLeft = (cfg.freeUsesPerLevel || 0) - (_freeUses[action] || 0);
+
+  // Agar free uses bache hain toh seedha karo
+  if (freeLeft > 0) {
+    _freeUses[action] = (_freeUses[action] || 0) + 1;
+    _executeAction(action, btnEl);
+    if (freeLeft === 1) {
+      showToast('⚠️ Last free ' + action.toUpperCase() + '! Aage ad dekhna hoga.', '#ff8800');
+    }
+    return;
+  }
+
+  // Ad modal dikhao
+  _agmPendingAction = { action, btnEl };
+  const modal = document.getElementById('ad-gate-modal');
+  document.getElementById('agm-icon').textContent = cfg.icon;
+  document.getElementById('agm-title').textContent = cfg.title;
+  document.getElementById('agm-desc').innerHTML = cfg.desc;
+  document.getElementById('agm-watch-btn').innerHTML = cfg.watchLabel;
+  modal.style.display = 'flex';
+}
+
+function agmConfirm() {
+  document.getElementById('ad-gate-modal').style.display = 'none';
+  if (!_agmPendingAction) return;
+  const { action, btnEl } = _agmPendingAction;
+  _agmPendingAction = null;
+
+  AdMob.showRewarded(() => {
+    _executeAction(action, btnEl);
+    showToast('✅ Ad dekha — ' + action.toUpperCase() + ' use ho gaya!', '#00ff88');
+  });
+}
+
+function agmClose() {
+  document.getElementById('ad-gate-modal').style.display = 'none';
+  _agmPendingAction = null;
+}
+
+function _executeAction(action, btnEl) {
+  switch (action) {
+    case 'undo':
+      undoLast();
+      break;
+    case 'erase':
+      // Erase tool select karo
+      document.querySelectorAll('.tbtn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      selTool(btnEl || document.querySelector('[onclick*="erase"]'), 'erase');
+      break;
+    case 'hint':
+      _showHint();
+      break;
+    case 'skip':
+      _skipLevel();
+      break;
+  }
+}
+
+function _showHint() {
+  const lv = genLevels[curLv];
+  const hint = (lv && lv.hint) ? lv.hint : 'Beam ko source se target tak guide karo!';
+  // Big prominent hint toast
+  showToast('💡 HINT: ' + hint, '#ffcc00');
+  SND.play('unlock');
+  // Also flash the source cell
+  setTimeout(() => showToast('💡 ' + hint, '#ff8800'), 2500);
+}
+
+function _skipLevel() {
+  SND.play('win');
+  showToast('⏭ Level SKIP ho gaya! Next level...', '#cc44ff');
+  setTimeout(() => {
+    if (chMode) {
+      const next = chCurrentIdx + 1;
+      if (next < CHALLENGE_LEVELS.length) {
+        chCurrentIdx = next; chSelectedLv = next;
+        document.getElementById('win-ov').classList.remove('show');
+        loadChallengeLv(next);
+      } else {
+        showToast('🏆 Sab challenges done!', '#ffcc00');
+      }
+    } else {
+      loadLv(curLv + 1);
+    }
+  }, 1000);
+}
+// ══ END AD GATE SYSTEM ══
+
+
+
+// 1. AdMob initialize + Banner show on game start
+document.addEventListener('DOMContentLoaded', () => {
+  AdMob.init().then(() => {
+    AdMob.showBanner();
+  });
+});
+
+// 3. Rewarded Ad — coins ke liye
+function watchAdForCoins() {
+  const btn = document.getElementById('reward-ad-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Loading...'; }
+  AdMob.showRewarded((coinsEarned) => {
+    coins += coinsEarned;
+    updateHUD();
+    spawnCoin();
+    SND.play('coin');
+    showToast('📺 Ad dekha! +' + coinsEarned + ' 🪙 coins mile!', '#ffcc00');
+    if (btn) { btn.disabled = true; btn.textContent = '✅ Coins Mil Gaye!'; }
+  });
+}
+
+// 4. Hook: Level complete hone par interstitial check (nextLv wrapped below)
+// nextLv is already defined as function nextLv() in challenge engine above.
+// We safely patch it on the window object so HTML onclick="nextLv()" calls the ad version.
+// The challenge engine's function nextLv() will be called via _baseNextLv.
+const _baseNextLv = nextLv;
+window.nextLv = function() {
+  // Show interstitial then proceed
+  if (typeof AdMob !== 'undefined') {
+    AdMob.showInterstitialIfReady().then(() => { _baseNextLv(); }).catch(() => { _baseNextLv(); });
+  } else {
+    _baseNextLv();
+  }
+};
+
+// ══ END ADMOB INTEGRATION ══
+</script>
+</body>
+</html>
